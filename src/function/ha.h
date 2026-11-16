@@ -140,7 +140,7 @@ private: String HA_sensor_type() {
       info = "\"dev_cla\": \""+dev_cla+"\","
              "\"pl_on\":\"true\","
              "\"pl_off\":\"false\","
-             "\"val_tpl\": \"{{ value_json."+ object_id +" }}\",";
+             "\"val_tpl\": \"{{ 'true' if (value_json."+ object_id +" | string | lower in ['true', '1']) else 'false' }}\",";
     }
     else if (entity_type == "button") {
       info = "\"entity_category\": \""+ entity_category + "\","
@@ -287,6 +287,9 @@ HA device_dimmer_total_power;
 
 // création du boost
 HA device_dimmer_boost;
+HA device_timer_temp_dimmer;
+HA device_timer_temp_relay1;
+HA device_timer_temp_relay2;
 
 void devices_init(){
   /// création des sensors
@@ -446,7 +449,40 @@ void devices_init(){
   device_dimmer_boost.Set_entity_type("button");
   device_dimmer_boost.Set_entity_category("config");
   device_dimmer_boost.Set_entity_qos(0);
-  device_dimmer_boost.Set_retain_flag(false);
+    device_dimmer_boost.Set_retain_flag(false);
+
+  device_timer_temp_dimmer.Set_name("Consigne température Dimmer");
+  device_timer_temp_dimmer.Set_object_id("timer_temp_dimmer");
+  device_timer_temp_dimmer.Set_entity_type("number");
+  device_timer_temp_dimmer.Set_entity_category("config");
+  device_timer_temp_dimmer.Set_entity_valuemin("0");
+  device_timer_temp_dimmer.Set_entity_valuemax("85");
+  device_timer_temp_dimmer.Set_entity_valuestep("1");
+  device_timer_temp_dimmer.Set_unit_of_meas("°C");
+  device_timer_temp_dimmer.Set_dev_cla("temperature");
+  device_timer_temp_dimmer.Set_retain_flag(true);
+
+  device_timer_temp_relay1.Set_name("Consigne température Relay1");
+  device_timer_temp_relay1.Set_object_id("timer_temp_relay1");
+  device_timer_temp_relay1.Set_entity_type("number");
+  device_timer_temp_relay1.Set_entity_category("config");
+  device_timer_temp_relay1.Set_entity_valuemin("0");
+  device_timer_temp_relay1.Set_entity_valuemax("85");
+  device_timer_temp_relay1.Set_entity_valuestep("1");
+  device_timer_temp_relay1.Set_unit_of_meas("°C");
+  device_timer_temp_relay1.Set_dev_cla("temperature");
+  device_timer_temp_relay1.Set_retain_flag(true);
+
+  device_timer_temp_relay2.Set_name("Consigne température Relay2");
+  device_timer_temp_relay2.Set_object_id("timer_temp_relay2");
+  device_timer_temp_relay2.Set_entity_type("number");
+  device_timer_temp_relay2.Set_entity_category("config");
+  device_timer_temp_relay2.Set_entity_valuemin("0");
+  device_timer_temp_relay2.Set_entity_valuemax("85");
+  device_timer_temp_relay2.Set_entity_valuestep("1");
+  device_timer_temp_relay2.Set_unit_of_meas("°C");
+  device_timer_temp_relay2.Set_dev_cla("temperature");
+  device_timer_temp_relay2.Set_retain_flag(true);
 
 }
 
@@ -483,7 +519,10 @@ void HA_discover(){
     #endif
 
     // boost
-    device_dimmer_boost.HA_discovery();
+        device_dimmer_boost.HA_discovery();
+    device_timer_temp_dimmer.HA_discovery();
+    device_timer_temp_relay1.HA_discovery();
+    device_timer_temp_relay2.HA_discovery();
     //device_dimmer_boost.send("0");
 
     device_dimmer_starting_pow.HA_discovery();

@@ -622,7 +622,10 @@ void setup() {
 
       device_dimmer_child_mode.send(config.mode);
       device_dimmer_on_off.sendInt(config.dimmer_on_off);
-      device_dimmer_boost.send("0");
+            device_dimmer_boost.send("0");
+      device_timer_temp_dimmer.sendInt(programme.temperature);
+      device_timer_temp_relay1.sendInt(programme_relay1.temperature);
+      device_timer_temp_relay2.sendInt(programme_relay2.temperature);
       #ifdef RELAY1
       int relaystate = !digitalRead(RELAY1); // correction bug de démarrage en GPIO 0
       device_relay1.sendInt(relaystate);
@@ -816,7 +819,10 @@ void loop() {
       // on remet les valeurs de temps programme_marche_force à 00:00
       strcpy(programme_marche_forcee.heure_demarrage, "00:00"); // NOSONAR
       strcpy(programme_marche_forcee.heure_arret, "00:00");  // NOSONAR
-      device_dimmer_boost.send("0");
+            device_dimmer_boost.send("0");
+      device_timer_temp_dimmer.sendInt(programme.temperature);
+      device_timer_temp_relay1.sendInt(programme_relay1.temperature);
+      device_timer_temp_relay2.sendInt(programme_relay2.temperature);
     }
 
     // on coupe le dimmer seulement si plus aucun programme ne tourne

@@ -4,7 +4,6 @@
 // regroupement des fonctions de dimmer
 
 #include <Arduino.h>
-#include "mqtt.h"
 #ifdef ROBOTDYN
   #include <RBDdimmer.h>
 #endif

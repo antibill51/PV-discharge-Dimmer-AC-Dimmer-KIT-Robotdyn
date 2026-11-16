@@ -824,7 +824,7 @@ String getMinuteur(const Programme& minuteur ) {
   }
 
   struct tm timeinfo;  // Déclaration locale
-    if (!getLocalTime(&timeinfo)) {
+    if (!getLocalTime(&timeinfo, 50)) {
         Serial.println("Failed to obtain time");
         return "false";
     }
@@ -853,7 +853,7 @@ String getMinuteur() {
   }
 
   struct tm timeinfo;  // Déclaration locale
-    if (!getLocalTime(&timeinfo)) {
+    if (!getLocalTime(&timeinfo, 50)) {
         Serial.println("Failed to obtain time");
         return "false";
     }

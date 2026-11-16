@@ -6,6 +6,7 @@
 #include <ArduinoJson.h>
 #include "config/config.h"
 #include "function/unified_dimmer.h"
+#include "function/programme_struct.h"
 
 #if defined(ESP32) || defined(ESP32ETH)
 // Web services
@@ -42,6 +43,12 @@ extern HA device_relay2;
 extern HA device_cooler;
 extern HA device_dimmer_alarm_temp_clear;
 extern HA device_dimmer_boost;
+extern HA device_timer_temp_dimmer;
+extern HA device_timer_temp_relay1;
+extern HA device_timer_temp_relay2;
+extern Programme programme;
+extern Programme programme_relay1;
+extern Programme programme_relay2;
 
 extern bool boost();
 extern bool HA_reconnected;
@@ -171,6 +178,9 @@ void callback(char* topic, byte* payload, unsigned int length) {
     handleNumberParameter(doc2, "maxpow", config.maxpow, "MQTT maxpow at ", device_dimmer_maxpow);
     handleNumberParameter(doc2, "maxtemp", config.maxtemp, "MQTT maxtemp at ", device_dimmer_maxtemp);
     handleNumberParameter(doc2, "charge", config.charge, "MQTT charge at ", device_dimmer_power);
+    handleNumberParameter(doc2, "timer_temp_dimmer", programme.temperature, "MQTT timer_temp_dimmer at ", device_timer_temp_dimmer);
+    handleNumberParameter(doc2, "timer_temp_relay1", programme_relay1.temperature, "MQTT timer_temp_relay1 at ", device_timer_temp_relay1);
+    handleNumberParameter(doc2, "timer_temp_relay2", programme_relay2.temperature, "MQTT timer_temp_relay2 at ", device_timer_temp_relay2);
 
     if (doc2["powdimmer"].is<int>()) {
       int powdimmer = doc2["powdimmer"];
@@ -269,6 +279,9 @@ void callback(char* topic, byte* payload, unsigned int length) {
       }
       device_dimmer_on_off.sendInt(config.dimmer_on_off);
       device_dimmer_boost.send("0");
+      device_timer_temp_dimmer.sendInt(programme.temperature);
+      device_timer_temp_relay1.sendInt(programme_relay1.temperature);
+      device_timer_temp_relay2.sendInt(programme_relay2.temperature);
 
       #ifdef RELAY1
       int relaystate = !digitalRead(RELAY1); // correction bug de démarrage en GPIO 0
@@ -396,10 +409,8 @@ void connect_and_subscribe() {
 // #define MQTT_HOST IPAddress(192, 168, 1, 20)
 char arrayWill[64];// NOSONAR
 void async_mqtt_init() {
-  String node_mac = WiFi.macAddress().substring(12,14)+ WiFi.macAddress().substring(15,17);
-  String topic_Xlyric_1 = "Xlyric/dimmer-" + node_mac +"/";;
-  // String topic_Xlyric = "Xlyric/" + String(config.say_my_name) +"/";
-  const String LASTWILL_TOPIC = topic_Xlyric_1 + "status";
+  recreate_topic();
+  const String LASTWILL_TOPIC = "Xlyric/" + String(config.say_my_name) + "/status";
   LASTWILL_TOPIC.toCharArray(arrayWill, 64);
   IPAddress ip;
   ip.fromString(config.hostname);
@@ -452,8 +463,8 @@ void onMqttConnect(bool sessionPresent) {
   logging.Set_log_init("Connected to MQTT.\r\n");
   Serial.print("Session present: ");
   Serial.println(sessionPresent);
-  String node_mac = WiFi.macAddress().substring(12,14)+ WiFi.macAddress().substring(15,17);
-  String topic_Xlyric = "Xlyric/dimmer-" + node_mac +"/";;
+  recreate_topic();
+  String topic_Xlyric = "Xlyric/" + String(config.say_my_name) + "/";
 
   // Once connected, publish online to the availability topic
   sysvar.wait_unlock_mqtt();
@@ -467,6 +478,7 @@ void onMqttConnect(bool sessionPresent) {
     client.subscribe(config.SubscribeTEMP,1);
     Serial.println(config.SubscribeTEMP);
   }
+  recreate_topic();
   client.subscribe((command_button + "/#").c_str(),1);
   client.subscribe((command_number + "/#").c_str(),1);
   client.subscribe((command_select + "/#").c_str(),1);
