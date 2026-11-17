@@ -81,7 +81,7 @@ char buffer[1024];// NOSONAR
 const char* stringBoolMQTT(bool mybool);
 
 String node_mac = WiFi.macAddress().substring(12,14)+ WiFi.macAddress().substring(15,17);
-String node_id = String("dimmer-") + node_mac;
+String node_id = String("Dimmer-") + node_mac;
 
 String topic_Xlyric = "Xlyric/" + String(config.say_my_name) +"/";
 
@@ -533,6 +533,9 @@ const char* stringBoolMQTT(bool mybool) {
 }
 
 void recreate_topic(){
+  if (strlen(config.say_my_name) > 0) {
+    node_id = String(config.say_my_name);
+  }
   String topic_Xlyric = "Xlyric/" + String(config.say_my_name) +"/";
   Serial.printf("test %s\n", config.say_my_name);
   command_switch  = topic_Xlyric + "command/switch";

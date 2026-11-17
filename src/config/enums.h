@@ -218,7 +218,7 @@ public:
 
     auto Publishsay_my_name = doc["name"].as<String>();
     if (strcmp(Publishsay_my_name.c_str(), "") == 0 || strcmp(Publishsay_my_name.c_str(), "null" ) == 0 ) {
-      strcpy(say_my_name, ("dimmer-"+WiFi.macAddress().substring(12,14)+ WiFi.macAddress().substring(15,17)).c_str());
+      strcpy(say_my_name, ("Dimmer-"+WiFi.macAddress().substring(12,14)+ WiFi.macAddress().substring(15,17)).c_str());
     }
     else strlcpy(say_my_name, Publishsay_my_name.c_str(), sizeof(say_my_name));
 

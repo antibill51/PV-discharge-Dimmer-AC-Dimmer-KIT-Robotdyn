@@ -100,6 +100,7 @@ public: void Set_expire_after(bool setter) {
   }
 
 private: String HA_sensor_type() {
+    String node_id = get_node_id();
     String topic = "homeassistant/"+ entity_type +"/"+ node_id +"/";
     String topic_Xlyric = "Xlyric/"+ node_id +"/";
     String info;
@@ -155,17 +156,27 @@ public: void Set_node_mac(String setter) {
     node_mac=setter;
   }
 
+public:
+  String get_node_mac() const {
+    String mac = WiFi.macAddress();
+    if (mac.length() >= 17) {
+      return mac.substring(12, 14) + mac.substring(15, 17);
+    }
+    return "0000";
+  }
+
+  String get_node_id() const {
+    if (strlen(config.say_my_name) > 0) {
+      return String(config.say_my_name);
+    }
+    return String("Dimmer-") + get_node_mac();
+  }
+
 private: String IPaddress = WiFi.localIP().toString();
          String node_mac = WiFi.macAddress().substring(12,14)+ WiFi.macAddress().substring(15,17);
 
-
-        String node_id = String("dimmer-") + node_mac;
-
-         String topic_switch = "homeassistant/switch/"+ node_id +"/";
-         String topic_switch_state = "homeassistant/switch/";
-         
-         
     String HA_device_declare() {
+      String node_id = get_node_id();
       // Préparer l'IP en string
       String IPaddress = WiFi.localIP().toString();
 
@@ -194,14 +205,17 @@ public: void HA_discovery(){
     // protection contre les variables non définies
     if (name == "none") {return; }
 
+    String node_id = get_node_id();
+    String node_mac = get_node_mac();
+
     String topic = "homeassistant/"+ entity_type +"/"+ node_id +"/";
     String topic_Xlyric = "Xlyric/"+ node_id +"/";
 
     String device = R"(
       {
         "name": ")" + name + R"(",
-        "obj_id": "dimmer-)" + object_id + "-" + node_mac + R"(",
-        "uniq_id": ")" + node_mac + "-" + object_id + R"(",
+        "obj_id": ")" + node_id + "-" + object_id + R"(",
+        "uniq_id": ")" + node_id + "-" + object_id + R"(",
         "stat_t": ")" + topic_Xlyric + "sensors/" + object_id + "/state" + R"(",
         "avty_t": ")" + topic_Xlyric + "status\","
                     + HA_sensor_type()
@@ -226,6 +240,7 @@ public: void HA_discovery(){
   /// @param value 
   void send(const char* value) {
         if (config.JEEDOM || config.HA) {
+            String node_id = get_node_id();
             char topic[100];
             snprintf(topic, sizeof(topic), "Xlyric/%s/sensors/%s/state", 
                     node_id.c_str(), object_id.c_str());
