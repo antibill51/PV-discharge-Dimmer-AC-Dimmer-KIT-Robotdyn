@@ -287,6 +287,8 @@ HA device_dimmer_total_power;
 
 // création du boost
 HA device_dimmer_boost;
+HA device_boost_temp;
+HA device_boost_duration;
 HA device_timer_temp_dimmer;
 HA device_timer_temp_relay1;
 HA device_timer_temp_relay2;
@@ -444,12 +446,26 @@ void devices_init(){
   device_dimmer_alarm_temp_clear.Set_entity_qos(0);
   device_dimmer_alarm_temp_clear.Set_retain_flag(false);
 
-  device_dimmer_boost.Set_name("Boost");
+  device_dimmer_boost.Set_name("BOOST Température");
   device_dimmer_boost.Set_object_id("boost");
-  device_dimmer_boost.Set_entity_type("button");
-  device_dimmer_boost.Set_entity_category("config");
-  device_dimmer_boost.Set_entity_qos(0);
-    device_dimmer_boost.Set_retain_flag(false);
+  device_dimmer_boost.Set_entity_type("switch");
+  device_dimmer_boost.Set_retain_flag(true);
+
+  // entités BOOST supplémentaires
+  device_boost_temp.Set_name("BOOST Température");
+  device_boost_temp.Set_object_id("boost_temp");
+  device_boost_temp.Set_unit_of_meas("°C");
+  device_boost_temp.Set_stat_cla("measurement");
+  device_boost_temp.Set_dev_cla("temperature");
+  device_boost_temp.Set_entity_type("sensor");
+  device_boost_temp.Set_retain_flag(true);
+
+  device_boost_duration.Set_name("BOOST Durée");
+  device_boost_duration.Set_object_id("boost_duration");
+  device_boost_duration.Set_unit_of_meas("min");
+  device_boost_duration.Set_stat_cla("measurement");
+  device_boost_duration.Set_entity_type("sensor");
+  device_boost_duration.Set_retain_flag(true);
 
   device_timer_temp_dimmer.Set_name("Consigne température Dimmer");
   device_timer_temp_dimmer.Set_object_id("timer_temp_dimmer");
@@ -520,10 +536,17 @@ void HA_discover(){
 
     // boost
         device_dimmer_boost.HA_discovery();
+        device_dimmer_boost.sendInt(0);
+
+        // entités BOOST supplémentaires
+        device_boost_temp.HA_discovery();
+        device_boost_temp.sendInt(0);
+        device_boost_duration.HA_discovery();
+        device_boost_duration.sendInt(0);
+
     device_timer_temp_dimmer.HA_discovery();
     device_timer_temp_relay1.HA_discovery();
     device_timer_temp_relay2.HA_discovery();
-    //device_dimmer_boost.send("0");
 
     device_dimmer_starting_pow.HA_discovery();
     device_dimmer_starting_pow.sendInt(config.startingpow);

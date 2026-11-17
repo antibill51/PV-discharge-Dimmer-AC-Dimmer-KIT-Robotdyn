@@ -12,10 +12,12 @@
 // Web services
   #include "WiFi.h"
   #include "HTTPClient.h"
+  #include <time.h>
 #else
 // Web services
   #include <ESP8266WiFi.h>
   #include <ESP8266HTTPClient.h>
+  #include <time.h>
 #endif
 
 extern Config config;
@@ -43,12 +45,15 @@ extern HA device_relay2;
 extern HA device_cooler;
 extern HA device_dimmer_alarm_temp_clear;
 extern HA device_dimmer_boost;
+extern HA device_boost_temp;
+extern HA device_boost_duration;
 extern HA device_timer_temp_dimmer;
 extern HA device_timer_temp_relay1;
 extern HA device_timer_temp_relay2;
 extern Programme programme;
 extern Programme programme_relay1;
 extern Programme programme_relay2;
+extern Programme programme_marche_forcee;
 
 extern bool boost();
 extern bool HA_reconnected;
@@ -169,6 +174,22 @@ void callback(char* topic, byte* payload, unsigned int length) {
       device_dimmer_on_off.sendInt(config.dimmer_on_off);
       sysvar.change=1;
     }
+    // boost switch
+    if (doc2["boost"].is<int>()) {
+      int boost_val = doc2["boost"];
+      if (boost_val == 1) {
+        boost();
+      }
+      device_dimmer_boost.sendInt(boost_val);
+      // envoi des infos boost
+      if (programme_marche_forcee.run) {
+        device_boost_duration.sendInt(0); // sera calculé côté serveur ou frontend
+        device_boost_temp.sendInt(programme_marche_forcee.temperature);
+      } else {
+        device_boost_duration.sendInt(0);
+        device_boost_temp.sendInt(0);
+      }
+    }
   }
 
   // pour les number
@@ -278,7 +299,8 @@ void callback(char* topic, byte* payload, unsigned int length) {
         device_dimmer_child_mode.send(config.mode);
       }
       device_dimmer_on_off.sendInt(config.dimmer_on_off);
-      device_dimmer_boost.send("0");
+      // boost état switch
+      device_dimmer_boost.sendInt(programme_marche_forcee.run ? 1 : 0);
       device_timer_temp_dimmer.sendInt(programme.temperature);
       device_timer_temp_relay1.sendInt(programme_relay1.temperature);
       device_timer_temp_relay2.sendInt(programme_relay2.temperature);

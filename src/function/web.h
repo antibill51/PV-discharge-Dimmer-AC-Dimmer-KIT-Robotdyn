@@ -313,10 +313,34 @@ void call_pages() {
     server.serveStatic(file[0], LittleFS, file[0]);
   }
 
-  // ajout de la commande de boost 2h   
-  server.on("/boost", HTTP_ANY, [] (AsyncWebServerRequest *request) {
-    boost();    
-    request->send(200, "application/json",  getMinuteur(programme_marche_forcee));
+  // ajout de la commande de boost 2h - transformé en switch
+  server.on("/boost", HTTP_POST, [] (AsyncWebServerRequest *request) {
+    if (!checkAuth(request)) return;
+    if (request->hasParam("boost")) {
+      int boost_val = request->getParam("boost")->value().toInt();
+      if (boost_val == 1) {
+        boost(); // déclenche le boost
+      } else {
+        // couper le boost: remise à zéro du programme
+        programme_marche_forcee.run = false;
+        strcpy(programme_marche_forcee.heure_demarrage, "00:00");
+        strcpy(programme_marche_forcee.heure_arret, "00:00");
+        unified_dimmer.set_power(0);
+        unified_dimmer.dimmer_off();
+      }
+    } else {
+      boost(); // comportement legacy: simple appel
+    }
+    // construire le JSON de réponse avec les champs attendus par le frontend
+    JsonDocument doc;
+    doc["boost"] = programme_marche_forcee.run ? 1 : 0;
+    doc["boost_max_temp"] = config.maxtemp;
+    doc["boost_endtime"] = programme_marche_forcee.heure_arret;
+    doc["temperature"] = programme_marche_forcee.temperature;
+    doc["puissance"] = programme_marche_forcee.puissance;
+    String response;
+    serializeJson(doc, response);
+    request->send(200, "application/json", response);
   });
 
 /// service OTA pour vérifier la version du firmware
@@ -742,11 +766,13 @@ String getState() {
   doc["minuteur"] = programme.run;
   doc["onoff"] = config.dimmer_on_off;
   doc["alerte"] = logging.alerte_web; //affiche maintenant l'alerte et plus 0 ou 1 pour les alertes
-if (programme_marche_forcee.run) {
-  doc["boost"] = programme_marche_forcee.run;
-  doc["boost_endtime"] = programme_marche_forcee.heure_arret; 
-  } 
-  doc["boost_max_temp"] = programme_marche_forcee.temperature;
+  if (programme_marche_forcee.run) {
+    doc["boost"] = 1;
+    doc["boost_endtime"] = programme_marche_forcee.heure_arret;
+  } else {
+    doc["boost"] = 0;
+  }
+  doc["boost_max_temp"] = config.maxtemp;
     // affichage des température et adresse des sondes dallas
   for (int i = 0; i < MAX_DALLAS; i++) {
     char buffer[5];  // NOSONAR

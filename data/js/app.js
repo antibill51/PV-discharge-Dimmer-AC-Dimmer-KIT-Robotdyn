@@ -316,7 +316,14 @@ const App = {
     try {
       if (action === 'relay1') await fetch('/get?relay1=2');
       else if (action === 'relay2') await fetch('/get?relay2=2');
-      else if (action === 'boost') await fetch('/boost');
+      else if (action === 'boost') {
+        // toggle boost: si actif, on l'arrête (0), sinon on l'active (1)
+        const currentState = parseInt(document.getElementById('st-boost').textContent) || 0;
+        const newState = currentState === 1 ? 0 : 1;
+        const formData = new FormData();
+        formData.append('boost', newState.toString());
+        await fetch('/boost', { method: 'POST', body: formData });
+      }
       setTimeout(() => this.refreshDashboard(), 500);
     } catch (e) {
       console.error('Toggle error:', e);

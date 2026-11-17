@@ -131,10 +131,10 @@ void mqttdallas() {
       snprintf(temp_buffer, sizeof(temp_buffer), "Dallas %d perdue après %d échecs", a, dallas_error[a]);
       logging.Set_log_init(temp_buffer,true);
       dallas_error[a] = 0; // remise à zéro du compteur d'erreur
-      /// mise en sécurité
-      sysvar.celsius[a] = 99.9;
-
-      previous_celsius[a]=sysvar.celsius[a];
+      /// mise en sécurité: on conserve la dernière valeur valide connue
+      /// L'injection de 99.9 °C est supprimée pour éviter de polluer la télémétrie
+      // sysvar.celsius[a] garde la dernière valeur valide connue
+      // No update needed - values already reflect last known good measurement
       if (a == sysvar.dallas_maitre) {
         String temp_topic = "Xlyric/" + String(config.say_my_name) + "/dallas";
 
