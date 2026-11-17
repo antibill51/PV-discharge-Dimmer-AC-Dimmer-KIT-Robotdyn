@@ -104,8 +104,12 @@ private: String HA_sensor_type() {
     String topic = "homeassistant/"+ entity_type +"/"+ node_id +"/";
     String topic_Xlyric = "Xlyric/"+ node_id +"/";
     String info;
+    String dev_cla_str = "";
+    if (dev_cla.length() > 0) {
+      dev_cla_str = "\"dev_cla\": \"" + dev_cla + "\",";
+    }
     if (entity_type == "sensor") {
-      info = "\"dev_cla\": \""+dev_cla+"\","
+      info = dev_cla_str +
              "\"unit_of_meas\": \""+unit_of_meas+"\","
              "\"stat_cla\": \""+stat_cla+"\","
              "\"value_template\": \"{{ value_json."+ object_id +" }}\",";
@@ -122,7 +126,8 @@ private: String HA_sensor_type() {
           )";
     }
     else if (entity_type == "number") {
-      info = "\"val_tpl\": \"{{ value_json."+ object_id +" }}\","
+      info = dev_cla_str +
+             "\"val_tpl\": \"{{ value_json."+ object_id +" }}\","
              "\"cmd_t\": \""+ topic_Xlyric + "command/" +  entity_type + "/" + object_id + "\","
              "\"cmd_tpl\": \"{ \\\""+object_id+"\\\" : {{ value }} } \","
              "\"entity_category\": \""+ entity_category + "\","
@@ -138,7 +143,7 @@ private: String HA_sensor_type() {
              "\"options\": ["+ entity_option + "],";
     }
     else if (entity_type == "binary_sensor") {
-      info = "\"dev_cla\": \""+dev_cla+"\","
+      info = dev_cla_str +
              "\"pl_on\":\"true\","
              "\"pl_off\":\"false\","
              "\"val_tpl\": \"{{ 'true' if (value_json."+ object_id +" | string | lower in ['true', '1']) else 'false' }}\",";
