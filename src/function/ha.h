@@ -425,14 +425,6 @@ void devices_init(){
   device_dimmer_send_power.Set_entity_valuestep("1");
   device_dimmer_send_power.Set_retain_flag(true);
 
-  device_dimmer_maxtemp.Set_name("Température maxi");
-  device_dimmer_maxtemp.Set_object_id("maxtemp");
-  device_dimmer_maxtemp.Set_entity_type("number");
-  device_dimmer_maxtemp.Set_entity_category("config");
-  device_dimmer_maxtemp.Set_entity_valuemin("0");
-  device_dimmer_maxtemp.Set_entity_valuemax("75");
-  device_dimmer_maxtemp.Set_entity_valuestep("1");
-  device_dimmer_maxtemp.Set_retain_flag(true);
 
   /// création des select
   device_dimmer_child_mode.Set_name("Mode");

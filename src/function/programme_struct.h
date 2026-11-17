@@ -36,6 +36,7 @@ public:
   int seuil_stop;
   int seuil_temperature;
   int puissance=100;
+  int duree=120;
 
 private:
   bool security = false;
@@ -65,6 +66,7 @@ public: void saveProgramme() {
     doc["seuil_stop"] = seuil_stop;
     doc["seuil_temperature"] = seuil_temperature;
     doc["puissance"] = puissance;
+    doc["duree"] = duree;
 
     // Open file for writing
     File configFile = LittleFS.open(c_file, "w");
@@ -112,6 +114,7 @@ public: bool loadProgramme() {
     seuil_stop = doc["seuil_stop"] | 0;                // defaut à sans arret %
     seuil_temperature = doc["seuil_temperature"] | 0;  // defaut à 0 °
     puissance = doc["puissance"] | 100;                // defaut à 100 %
+    duree = doc["duree"] | 120;                        // defaut à 120 min
 
     configFile.close();
     return true;

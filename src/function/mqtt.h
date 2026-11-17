@@ -219,7 +219,7 @@ void callback(char* topic, byte* payload, unsigned int length) {
     }
     
     handleNumberParameter(doc2, "boost_temp", programme_marche_forcee.temperature, "MQTT boost_temp at ", device_boost_temp);
-    handleNumberParameter(doc2, "boost_duration", config.maxtemp, "MQTT boost_duration at ", device_boost_duration); // Using maxtemp as a placeholder until logic added
+    handleNumberParameter(doc2, "boost_duration", programme_marche_forcee.duree, "MQTT boost_duration at ", device_boost_duration);
 
 
     if (doc2["powdimmer"].is<int>()) {
