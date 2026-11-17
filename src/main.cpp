@@ -575,6 +575,23 @@ void setup() {
   //***********************************
   ElegantOTA.begin(&server);      // Start ElegantOTA
   ElegantOTA.setAutoReboot(true);
+
+  // Endpoint HTTP OTA - simple upload without MD5
+  server.on("/ota-http", HTTP_POST, [](AsyncWebServerRequest *request) {
+    if (!request->hasParam("ustream", true)) {
+      request->send(200, "text/plain", "Upload the firmware file");
+    } else {
+      request->send(200, "text/plain", "Try again with proper upload");
+    }
+  }, [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {
+    // Handle firmware chunks
+    if (index == 0) {
+      Serial.println("OTA Start");
+    }
+    if (index + len == total) {
+      Serial.println("OTA End");
+    }
+  });
   //***********************************
   //************* Setup - Web pages
   //***********************************
