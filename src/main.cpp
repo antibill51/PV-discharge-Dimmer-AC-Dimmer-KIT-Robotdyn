@@ -622,7 +622,9 @@ void setup() {
 
       device_dimmer_child_mode.send(config.mode);
       device_dimmer_on_off.sendInt(config.dimmer_on_off);
-            device_dimmer_boost.send("0");
+      device_dimmer_boost.sendInt(programme_marche_forcee.run ? 1 : 0);
+      device_boost_temp.sendInt(programme_marche_forcee.run ? programme_marche_forcee.temperature : 0);
+      device_boost_duration.sendInt(0);
       device_timer_temp_dimmer.sendInt(programme.temperature);
       device_timer_temp_relay1.sendInt(programme_relay1.temperature);
       device_timer_temp_relay2.sendInt(programme_relay2.temperature);
@@ -819,7 +821,9 @@ void loop() {
       // on remet les valeurs de temps programme_marche_force à 00:00
       strcpy(programme_marche_forcee.heure_demarrage, "00:00"); // NOSONAR
       strcpy(programme_marche_forcee.heure_arret, "00:00");  // NOSONAR
-            device_dimmer_boost.send("0");
+      device_dimmer_boost.sendInt(0);
+      device_boost_temp.sendInt(0);
+      device_boost_duration.sendInt(0);
       device_timer_temp_dimmer.sendInt(programme.temperature);
       device_timer_temp_relay1.sendInt(programme_relay1.temperature);
       device_timer_temp_relay2.sendInt(programme_relay2.temperature);
@@ -870,7 +874,9 @@ void loop() {
         device_dimmer_power.sendInt(instant_power * config.charge/100);
         device_dimmer_total_power.sendInt(sysvar.puissance_cumul + (sysvar.puissance * config.charge/100));
         if ( programme_marche_forcee.run) {
-          device_dimmer_boost.send("1");
+          device_dimmer_boost.sendInt(1);
+          device_boost_temp.sendInt(programme_marche_forcee.temperature);
+          device_boost_duration.sendInt(0);
         }
       }
     }

@@ -535,14 +535,11 @@ void HA_discover(){
     #endif
 
     // boost
-        device_dimmer_boost.HA_discovery();
-        device_dimmer_boost.sendInt(0);
+    device_dimmer_boost.HA_discovery();
 
-        // entités BOOST supplémentaires
-        device_boost_temp.HA_discovery();
-        device_boost_temp.sendInt(0);
-        device_boost_duration.HA_discovery();
-        device_boost_duration.sendInt(0);
+    // entités BOOST supplémentaires
+    device_boost_temp.HA_discovery();
+    device_boost_duration.HA_discovery();
 
     device_timer_temp_dimmer.HA_discovery();
     device_timer_temp_relay1.HA_discovery();

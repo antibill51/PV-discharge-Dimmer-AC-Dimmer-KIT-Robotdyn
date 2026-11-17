@@ -178,9 +178,11 @@ void callback(char* topic, byte* payload, unsigned int length) {
     if (doc2["boost"].is<int>()) {
       int boost_val = doc2["boost"];
       if (boost_val == 1) {
-        boost();
+        if (!programme_marche_forcee.run) boost();
+      } else {
+        if (programme_marche_forcee.run) boost();
       }
-      device_dimmer_boost.sendInt(boost_val);
+      device_dimmer_boost.sendInt(programme_marche_forcee.run ? 1 : 0);
       // envoi des infos boost
       if (programme_marche_forcee.run) {
         device_boost_duration.sendInt(0); // sera calculé côté serveur ou frontend
@@ -234,7 +236,9 @@ void callback(char* topic, byte* payload, unsigned int length) {
         // boost
     else if (doc2["boost"].is<int>()) {
         boost();
-        device_dimmer_boost.send("1");
+        device_dimmer_boost.sendInt(programme_marche_forcee.run ? 1 : 0);
+        device_boost_temp.sendInt(programme_marche_forcee.run ? programme_marche_forcee.temperature : 0);
+        device_boost_duration.sendInt(0);
     }
   }
 
@@ -299,8 +303,10 @@ void callback(char* topic, byte* payload, unsigned int length) {
         device_dimmer_child_mode.send(config.mode);
       }
       device_dimmer_on_off.sendInt(config.dimmer_on_off);
-      // boost état switch
+      // boost état switch et entités associées
       device_dimmer_boost.sendInt(programme_marche_forcee.run ? 1 : 0);
+      device_boost_temp.sendInt(programme_marche_forcee.run ? programme_marche_forcee.temperature : 0);
+      device_boost_duration.sendInt(0);
       device_timer_temp_dimmer.sendInt(programme.temperature);
       device_timer_temp_relay1.sendInt(programme_relay1.temperature);
       device_timer_temp_relay2.sendInt(programme_relay2.temperature);

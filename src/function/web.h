@@ -331,6 +331,11 @@ void call_pages() {
     } else {
       boost(); // comportement legacy: simple appel
     }
+    // publication MQTT pour synchroniser HA immédiatement
+    device_dimmer_boost.sendInt(programme_marche_forcee.run ? 1 : 0);
+    device_boost_temp.sendInt(programme_marche_forcee.run ? programme_marche_forcee.temperature : 0);
+    device_boost_duration.sendInt(0);
+
     // construire le JSON de réponse avec les champs attendus par le frontend
     JsonDocument doc;
     doc["boost"] = programme_marche_forcee.run ? 1 : 0;
