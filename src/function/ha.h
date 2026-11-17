@@ -467,7 +467,7 @@ void devices_init(){
   device_boost_temp.Set_entity_type("number");
   device_boost_temp.Set_entity_category("config");
   device_boost_temp.Set_entity_valuemin("0");
-  device_boost_temp.Set_entity_valuemax("85");
+  device_boost_temp.Set_entity_valuemax("100");
   device_boost_temp.Set_entity_valuestep("1");
   device_boost_temp.Set_unit_of_meas("°C");
   device_boost_temp.Set_dev_cla("temperature");
@@ -521,7 +521,7 @@ void devices_init(){
   device_dimmer_maxtemp.Set_entity_type("number");
   device_dimmer_maxtemp.Set_entity_category("config");
   device_dimmer_maxtemp.Set_entity_valuemin("0");
-  device_dimmer_maxtemp.Set_entity_valuemax("85");
+  device_dimmer_maxtemp.Set_entity_valuemax("100");
   device_dimmer_maxtemp.Set_entity_valuestep("1");
   device_dimmer_maxtemp.Set_unit_of_meas("°C");
   device_dimmer_maxtemp.Set_dev_cla("temperature");
@@ -532,7 +532,7 @@ void devices_init(){
   device_timer_temp_dimmer.Set_entity_type("number");
   device_timer_temp_dimmer.Set_entity_category("config");
   device_timer_temp_dimmer.Set_entity_valuemin("0");
-  device_timer_temp_dimmer.Set_entity_valuemax("85");
+  device_timer_temp_dimmer.Set_entity_valuemax("100");
   device_timer_temp_dimmer.Set_entity_valuestep("1");
   device_timer_temp_dimmer.Set_unit_of_meas("°C");
   device_timer_temp_dimmer.Set_dev_cla("temperature");
@@ -543,7 +543,7 @@ void devices_init(){
   device_timer_temp_relay1.Set_entity_type("number");
   device_timer_temp_relay1.Set_entity_category("config");
   device_timer_temp_relay1.Set_entity_valuemin("0");
-  device_timer_temp_relay1.Set_entity_valuemax("85");
+  device_timer_temp_relay1.Set_entity_valuemax("100");
   device_timer_temp_relay1.Set_entity_valuestep("1");
   device_timer_temp_relay1.Set_unit_of_meas("°C");
   device_timer_temp_relay1.Set_dev_cla("temperature");
@@ -554,7 +554,7 @@ void devices_init(){
   device_timer_temp_relay2.Set_entity_type("number");
   device_timer_temp_relay2.Set_entity_category("config");
   device_timer_temp_relay2.Set_entity_valuemin("0");
-  device_timer_temp_relay2.Set_entity_valuemax("85");
+  device_timer_temp_relay2.Set_entity_valuemax("100");
   device_timer_temp_relay2.Set_entity_valuestep("1");
   device_timer_temp_relay2.Set_unit_of_meas("°C");
   device_timer_temp_relay2.Set_dev_cla("temperature");
