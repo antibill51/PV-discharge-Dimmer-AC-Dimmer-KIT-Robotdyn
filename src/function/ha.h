@@ -304,6 +304,9 @@ HA device_dimmer_total_power;
 HA device_dimmer_boost;
 HA device_boost_temp;
 HA device_boost_duration;
+HA device_dimmer_charge1;
+HA device_dimmer_charge2;
+HA device_dimmer_charge3;
 HA device_timer_temp_dimmer;
 HA device_timer_temp_relay1;
 HA device_timer_temp_relay2;
@@ -469,18 +472,68 @@ void devices_init(){
   // entités BOOST supplémentaires
   device_boost_temp.Set_name("BOOST Température");
   device_boost_temp.Set_object_id("boost_temp");
+  device_boost_temp.Set_entity_type("number");
+  device_boost_temp.Set_entity_category("config");
+  device_boost_temp.Set_entity_valuemin("0");
+  device_boost_temp.Set_entity_valuemax("85");
+  device_boost_temp.Set_entity_valuestep("1");
   device_boost_temp.Set_unit_of_meas("°C");
-  device_boost_temp.Set_stat_cla("measurement");
   device_boost_temp.Set_dev_cla("temperature");
-  device_boost_temp.Set_entity_type("sensor");
   device_boost_temp.Set_retain_flag(true);
 
   device_boost_duration.Set_name("BOOST Durée");
   device_boost_duration.Set_object_id("boost_duration");
+  device_boost_duration.Set_entity_type("number");
+  device_boost_duration.Set_entity_category("config");
+  device_boost_duration.Set_entity_valuemin("0");
+  device_boost_duration.Set_entity_valuemax("240");
+  device_boost_duration.Set_entity_valuestep("5");
   device_boost_duration.Set_unit_of_meas("min");
-  device_boost_duration.Set_stat_cla("measurement");
-  device_boost_duration.Set_entity_type("sensor");
   device_boost_duration.Set_retain_flag(true);
+
+  device_dimmer_charge1.Set_name("Charge 1");
+  device_dimmer_charge1.Set_object_id("charge1");
+  device_dimmer_charge1.Set_entity_type("number");
+  device_dimmer_charge1.Set_entity_category("config");
+  device_dimmer_charge1.Set_entity_valuemin("0");
+  device_dimmer_charge1.Set_entity_valuemax("6000");
+  device_dimmer_charge1.Set_entity_valuestep("10");
+  device_dimmer_charge1.Set_unit_of_meas("W");
+  device_dimmer_charge1.Set_dev_cla("power");
+  device_dimmer_charge1.Set_retain_flag(true);
+
+  device_dimmer_charge2.Set_name("Charge 2");
+  device_dimmer_charge2.Set_object_id("charge2");
+  device_dimmer_charge2.Set_entity_type("number");
+  device_dimmer_charge2.Set_entity_category("config");
+  device_dimmer_charge2.Set_entity_valuemin("0");
+  device_dimmer_charge2.Set_entity_valuemax("6000");
+  device_dimmer_charge2.Set_entity_valuestep("10");
+  device_dimmer_charge2.Set_unit_of_meas("W");
+  device_dimmer_charge2.Set_dev_cla("power");
+  device_dimmer_charge2.Set_retain_flag(true);
+
+  device_dimmer_charge3.Set_name("Charge 3");
+  device_dimmer_charge3.Set_object_id("charge3");
+  device_dimmer_charge3.Set_entity_type("number");
+  device_dimmer_charge3.Set_entity_category("config");
+  device_dimmer_charge3.Set_entity_valuemin("0");
+  device_dimmer_charge3.Set_entity_valuemax("6000");
+  device_dimmer_charge3.Set_entity_valuestep("10");
+  device_dimmer_charge3.Set_unit_of_meas("W");
+  device_dimmer_charge3.Set_dev_cla("power");
+  device_dimmer_charge3.Set_retain_flag(true);
+
+  device_dimmer_maxtemp.Set_name("Température maxi");
+  device_dimmer_maxtemp.Set_object_id("maxtemp");
+  device_dimmer_maxtemp.Set_entity_type("number");
+  device_dimmer_maxtemp.Set_entity_category("config");
+  device_dimmer_maxtemp.Set_entity_valuemin("0");
+  device_dimmer_maxtemp.Set_entity_valuemax("85");
+  device_dimmer_maxtemp.Set_entity_valuestep("1");
+  device_dimmer_maxtemp.Set_unit_of_meas("°C");
+  device_dimmer_maxtemp.Set_dev_cla("temperature");
+  device_dimmer_maxtemp.Set_retain_flag(true);
 
   device_timer_temp_dimmer.Set_name("Consigne température Dimmer");
   device_timer_temp_dimmer.Set_object_id("timer_temp_dimmer");
@@ -555,6 +608,7 @@ void HA_discover(){
     // entités BOOST supplémentaires
     device_boost_temp.HA_discovery();
     device_boost_duration.HA_discovery();
+    device_boost_duration.sendInt(0);
 
     device_timer_temp_dimmer.HA_discovery();
     device_timer_temp_relay1.HA_discovery();
@@ -568,6 +622,18 @@ void HA_discover(){
 
     device_dimmer_maxpow.HA_discovery();
     device_dimmer_maxpow.sendInt(config.maxpow);
+
+    device_dimmer_maxtemp.HA_discovery();
+    device_dimmer_maxtemp.sendInt(config.maxtemp);
+
+    device_dimmer_charge1.HA_discovery();
+    device_dimmer_charge1.sendInt(config.charge1);
+
+    device_dimmer_charge2.HA_discovery();
+    device_dimmer_charge2.sendInt(config.charge2);
+
+    device_dimmer_charge3.HA_discovery();
+    device_dimmer_charge3.sendInt(config.charge3);
 
     device_dimmer_send_power.HA_discovery();
     device_dimmer_send_power.sendInt(sysvar.puissance);

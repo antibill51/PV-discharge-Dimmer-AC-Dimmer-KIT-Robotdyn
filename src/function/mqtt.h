@@ -47,6 +47,10 @@ extern HA device_dimmer_alarm_temp_clear;
 extern HA device_dimmer_boost;
 extern HA device_boost_temp;
 extern HA device_boost_duration;
+extern HA device_dimmer_charge1;
+extern HA device_dimmer_charge2;
+extern HA device_dimmer_charge3;
+extern HA device_dimmer_maxtemp;
 extern HA device_timer_temp_dimmer;
 extern HA device_timer_temp_relay1;
 extern HA device_timer_temp_relay2;
@@ -204,6 +208,19 @@ void callback(char* topic, byte* payload, unsigned int length) {
     handleNumberParameter(doc2, "timer_temp_dimmer", programme.temperature, "MQTT timer_temp_dimmer at ", device_timer_temp_dimmer);
     handleNumberParameter(doc2, "timer_temp_relay1", programme_relay1.temperature, "MQTT timer_temp_relay1 at ", device_timer_temp_relay1);
     handleNumberParameter(doc2, "timer_temp_relay2", programme_relay2.temperature, "MQTT timer_temp_relay2 at ", device_timer_temp_relay2);
+    
+    handleNumberParameter(doc2, "charge1", config.charge1, "MQTT charge1 at ", device_dimmer_charge1);
+    handleNumberParameter(doc2, "charge2", config.charge2, "MQTT charge2 at ", device_dimmer_charge2);
+    handleNumberParameter(doc2, "charge3", config.charge3, "MQTT charge3 at ", device_dimmer_charge3);
+    
+    if (doc2["charge1"].is<int>() || doc2["charge2"].is<int>() || doc2["charge3"].is<int>()) {
+        config.charge = config.charge1 + config.charge2 + config.charge3;
+        config.saveConfiguration();
+    }
+    
+    handleNumberParameter(doc2, "boost_temp", programme_marche_forcee.temperature, "MQTT boost_temp at ", device_boost_temp);
+    handleNumberParameter(doc2, "boost_duration", config.maxtemp, "MQTT boost_duration at ", device_boost_duration); // Using maxtemp as a placeholder until logic added
+
 
     if (doc2["powdimmer"].is<int>()) {
       int powdimmer = doc2["powdimmer"];
@@ -299,6 +316,9 @@ void callback(char* topic, byte* payload, unsigned int length) {
       device_dimmer_minpow.sendInt(config.minpow);
       device_dimmer_maxpow.sendInt(config.maxpow);
       device_dimmer_maxtemp.sendInt(config.maxtemp);
+      device_dimmer_charge1.sendInt(config.charge1);
+      device_dimmer_charge2.sendInt(config.charge2);
+      device_dimmer_charge3.sendInt(config.charge3);
       if (strcmp(String(config.PVROUTER).c_str(), "http") == 0) {
         device_dimmer_child_mode.send(config.mode);
       }
