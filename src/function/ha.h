@@ -624,6 +624,7 @@ void HA_discover(){
     device_dimmer_maxpow.sendInt(config.maxpow);
 
     device_dimmer_maxtemp.HA_discovery();
+    Serial.printf("DEBUG: Sending maxtemp: %d\n", config.maxtemp);
     device_dimmer_maxtemp.sendInt(config.maxtemp);
 
     device_dimmer_charge1.HA_discovery();
