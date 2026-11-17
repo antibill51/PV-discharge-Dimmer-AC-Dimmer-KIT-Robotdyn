@@ -21,13 +21,13 @@ extern int deviceCount; // nombre de sonde(s) dallas détectée(s)
 int dallas_error[MAX_DALLAS] = {0}; // compteur d'erreur dallas // NOSONAR
 int gw_error = 0;   // compteur d'erreur gateway
 int dallas_wait_log; // NOSONAR
-size_t temp_reponse_dallas = 400; 
+size_t temp_reponse_dallas = 800; 
 size_t temp_reponse_dallas_max = 1500;
 
 float CheckTemperature(String label, DeviceAddress  deviceAddress); // NOSONAR
 void restart_dallas();
 bool dallaspresent ();
-size_t timer_dallas = 500; // timer pour la dallas
+size_t timer_dallas = 800; // timer pour la dallas
 size_t dallas_fail = 0; // compteur d'erreur dallas
 
 /// @brief / task executé toute les n secondes pour publier la température ( voir déclaration task dans main )
