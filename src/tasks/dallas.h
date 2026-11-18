@@ -64,7 +64,6 @@ void mqttdallas() {
         if (sysvar.celsius[sysvar.dallas_maitre] != previous_celsius[sysvar.dallas_maitre]) {
           Mqtt_send_DOMOTICZ(String(config.IDXTemp), String(sysvar.celsius[sysvar.dallas_maitre]),"Temperature");
         }
-        previous_celsius[sysvar.dallas_maitre] = sysvar.celsius[sysvar.dallas_maitre];
       }
 
       if (!discovery_temp) {
@@ -132,8 +131,6 @@ void mqttdallas() {
 
     }
   }
-
-  previous_celsius[sysvar.dallas_maitre]=sysvar.celsius[sysvar.dallas_maitre];
 
   // si trop d'erreur dallas, on remonte en mqtt
   for (int a = 0; a < deviceCount; a++) {
