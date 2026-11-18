@@ -605,9 +605,6 @@ void setup() {
 
     /// Configuration et connexion MQTT
     async_mqtt_init();
-
-    delay(1000);
-    connectToMqtt();
     delay(1000);
     /// pour remonter un 0 sur le MQTT
     if (config.HA || config.JEEDOM) {
@@ -789,7 +786,7 @@ void loop() {
   }
 
   // gestion de la température minimum.
-  if ( sysvar.celsius[sysvar.dallas_maitre] <= config.mintemp  && is_dallas_present) {
+  if ( config.mintemp > 0 && sysvar.dallas_valid && sysvar.celsius[sysvar.dallas_maitre] <= config.mintemp && is_dallas_present) {
     if ( !config.preheat && !sysvar.security) {
         // Si la température est inférieure à la température minimale, mise en route du dimmer au limiteur localfuse
         unified_dimmer.set_power(config.maxpow);

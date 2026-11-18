@@ -52,6 +52,9 @@ void mqttdallas() {
       else {
         sysvar.celsius[a] = (roundf(sysvar.celsius[a] * 10) / 10 ) + 0.1; // pour les valeurs min
         dallas_error[a] = 0; // remise à zéro du compteur d'erreur
+        if (a == sysvar.dallas_maitre) {
+          sysvar.dallas_valid = true;
+        }
       }
     }
     if (!AP && mqtt_config.mqtt) {

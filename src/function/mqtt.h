@@ -148,6 +148,7 @@ void callback(char* topic, byte* payload, unsigned int length) {
     device_temp_master.sendInt(sysvar.celsius[sysvar.dallas_maitre]);
     if (sysvar.celsius[sysvar.dallas_maitre] != temperaturemqtt ) {
       sysvar.celsius[sysvar.dallas_maitre] = temperaturemqtt;
+      sysvar.dallas_valid = true;
       logging.Set_log_init("MQTT temp at ");
       char buf_float[16];
       dtostrf(sysvar.celsius[sysvar.dallas_maitre], 4, 2, buf_float);
@@ -471,34 +472,35 @@ void async_mqtt_init() {
 }
 
 void connectToMqtt() {
-  if (!client.connected() ) {
-    DEBUG_PRINTLN(Connecting_MQTT);
-    char temp_buffer[128]; // Ajustez la taille en fonction de la longueur maximale attendue
-    snprintf(temp_buffer, sizeof(temp_buffer), "%s%s \r\n", Connecting_MQTT, config.say_my_name);
-    logging.Set_log_init(temp_buffer);
-    delay(500); // pour laisser le temps de se connecter au wifi ou ne pas spam le serveur
-    
-    // PROTECTION : Vérifiez que hostname est valide
-    if (strlen(config.hostname) == 0) { // NOSONAR
-      Serial.println("ERROR: hostname not initialized!");
-      return; // Sortir de la fonction
-    }
-    
-    Serial.print("Connecting to: ");
-    Serial.println(config.hostname);
-    IPAddress ip;
-    ip.fromString(config.hostname);
-    client.setServer(ip, config.port);
-    client.setCallback(callback);
-    client.setKeepAlive(120);
-    client.setBufferSize(1024);
-    client.connect(config.say_my_name, mqtt_config.username, mqtt_config.password, arrayWill, 2, true, "offline");
-
+  if (client.connected()) {
+    return;
   }
-  // affig en debug k'état de client.connected
+
+  DEBUG_PRINTLN(Connecting_MQTT);
+  char temp_buffer[128]; // Ajustez la taille en fonction de la longueur maximale attendue
+  snprintf(temp_buffer, sizeof(temp_buffer), "%s%s \r\n", Connecting_MQTT, config.say_my_name);
+  logging.Set_log_init(temp_buffer);
+  delay(500); // pour laisser le temps de se connecter au wifi ou ne pas spam le serveur
+  
+  // PROTECTION : Vérifiez que hostname est valide
+  if (strlen(config.hostname) == 0) { // NOSONAR
+    Serial.println("ERROR: hostname not initialized!");
+    return; // Sortir de la fonction
+  }
+  
+  Serial.print("Connecting to: ");
+  Serial.println(config.hostname);
+  IPAddress ip;
+  ip.fromString(config.hostname);
+  client.setServer(ip, config.port);
+  client.setCallback(callback);
+  client.setKeepAlive(120);
+  client.setBufferSize(1024);
+  client.connect(config.say_my_name, mqtt_config.username, mqtt_config.password, arrayWill, 2, true, "offline");
+
+  // affig en debug l'état de client.connected
   if (client.connected()) {
     Serial.println("Connected to MQTT.");
-    logging.Set_log_init("Connected to MQTT.\r\n");
     /// discovery HA
     recreate_topic();
     HA_discover();
@@ -509,7 +511,6 @@ void connectToMqtt() {
 
 void onMqttConnect(bool sessionPresent) {
   Serial.println("Connected to MQTT.");
-  logging.Set_log_init("Connected to MQTT.\r\n");
   Serial.print("Session present: ");
   Serial.println(sessionPresent);
   recreate_topic();

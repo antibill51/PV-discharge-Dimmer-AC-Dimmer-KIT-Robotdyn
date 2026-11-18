@@ -394,6 +394,8 @@ struct System {
   int dallas_maitre=0;
   /// @brief sonde principale
   bool security=0;
+  /// @brief indique qu'une première température valide a été lue
+  bool dallas_valid=false;
   /// @brief  état ping
   bool ping=false;
   const char pingurl[35] = "ota.apper-solaire.org";
