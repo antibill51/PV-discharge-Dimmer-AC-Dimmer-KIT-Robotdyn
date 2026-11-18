@@ -744,6 +744,7 @@ unsigned long restartTime = 0;
 /////////////////////
 void loop() {
   client.loop();
+  ElegantOTA.loop();
 
   #ifdef WEBSOCKET
     updateWebSocketClients();
