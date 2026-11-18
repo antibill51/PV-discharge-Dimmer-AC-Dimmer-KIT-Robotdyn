@@ -1117,10 +1117,10 @@ void loop() {
 
       if (!AP && mqtt_config.Mqtt::mqtt) {
         int instant_power = unified_dimmer.get_power();
-        Mqtt_send_DOMOTICZ(String(config.IDX), String (sysvar.puissance * config.charge/100) );    // correction 19/04
-        device_dimmer.sendInt(sysvar.puissance);
+        Mqtt_send_DOMOTICZ(String(config.IDX), String (instant_power * config.charge/100) );    // correction 19/04
+        device_dimmer.sendInt(instant_power);
         device_dimmer_send_power.sendInt(instant_power);
-        device_dimmer_power.sendInt(sysvar.puissance_cumul + (instant_power * config.charge/100));
+        device_dimmer_power.sendInt(instant_power * config.charge/100);
         device_dimmer_total_power.sendInt(sysvar.puissance_cumul + (instant_power * config.charge/100));
       }
     }

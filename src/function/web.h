@@ -167,7 +167,7 @@ void call_pages() {
         if (input<=0) {
           sysvar.puissance = 0;         // En %
           sysvar.puissance_dispo = 0;   // En W
-          sysvar.change = 0;            // par sécurité, au cas ou le main n'aurait pas fini
+          sysvar.change = 1;            // Publier le retour à 0 vers MQTT/HA
         }
 
         /// si remontée de puissance dispo alors prioritaire
@@ -179,7 +179,7 @@ void call_pages() {
           /// on la converti en pourcentage de charge et config.dispo contient la puissance disponible en W
           config.dispo = dispo;                 // En W
           sysvar.puissance_dispo = dispo;       // En W
-          dispo = (100*dispo/config.charge);    // En %
+          dispo = (config.charge > 0) ? (100 * dispo / config.charge) : 0;    // En %
 
           /// si on dépasse le max, on calcule la puissance dispo restante pour un dimmer enfant
           if (unified_dimmer.get_power() + dispo >= config.maxpow ) {           // En %
@@ -211,6 +211,8 @@ void call_pages() {
         // si config.child = 0.0.0.0 alors max = 100
         int max = 200;
         if (strcmp(config.child,"none") == 0 || strcmp(config.mode,"off") == 0 ) { max = 100; }
+        if (sysvar.puissance < 0) { sysvar.puissance = 0; }
+        if (sysvar.puissance_dispo < 0) { sysvar.puissance_dispo = 0; }
         if (sysvar.puissance >= max) {sysvar.puissance = max; }
         char temp_buffer[128]; // Ajustez la taille en fonction de la longueur maximale attendue
         float temp_puissance_affiche = sysvar.puissance;

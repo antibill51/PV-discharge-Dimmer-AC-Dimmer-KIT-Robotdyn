@@ -224,6 +224,7 @@ void callback(char* topic, byte* payload, unsigned int length) {
 
     if (doc2["powdimmer"].is<int>()) {
       int powdimmer = doc2["powdimmer"];
+      if (powdimmer < 0) { powdimmer = 0; }
       if (sysvar.puissance != powdimmer ) {
         if ( config.maxpow != 0 && powdimmer > config.maxpow ) { powdimmer = config.maxpow; }
         sysvar.puissance = powdimmer;
