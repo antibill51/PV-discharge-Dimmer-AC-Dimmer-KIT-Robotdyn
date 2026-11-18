@@ -14,7 +14,7 @@ extern String logs; // logs
 // extern byte security; // sécurité
 DeviceAddress addr[MAX_DALLAS];   // array of (up to) MAX_DALLAS temperature sensors NOSONAR
 String devAddrNames[MAX_DALLAS];  // array of (up to) MAX_DALLAS temperature sensors NOSONAR
-float previous_celsius[MAX_DALLAS] = {0.00};   // NOSONAR // température précédente // NOSONAR
+float previous_celsius[MAX_DALLAS] = {-127.0};   // NOSONAR // température précédente - sentinelle -127.0 pour bloquer 1ère lecture au reboot // NOSONAR
 extern IPAddress gatewayIP;
 extern HA devicetemp[MAX_DALLAS]; // NOSONAR
 extern int deviceCount; // nombre de sonde(s) dallas détectée(s)
@@ -55,9 +55,14 @@ void mqttdallas() {
       }
     }
     if (!AP && mqtt_config.mqtt) {
-      if ( sysvar.celsius[sysvar.dallas_maitre] != previous_celsius[sysvar.dallas_maitre]  ||
-           sysvar.celsius[sysvar.dallas_maitre] != 0.99) {
-        Mqtt_send_DOMOTICZ(String(config.IDXTemp), String(sysvar.celsius[sysvar.dallas_maitre]),"Temperature");
+      // Publication uniquement si température valide (pas sentinelle -127.0 ni erreur DS18B20)
+      if (sysvar.celsius[sysvar.dallas_maitre] != DEVICE_DISCONNECTED_C && 
+          sysvar.celsius[sysvar.dallas_maitre] != -255.00 && 
+          sysvar.celsius[sysvar.dallas_maitre] >= -50.0) {
+        if (sysvar.celsius[sysvar.dallas_maitre] != previous_celsius[sysvar.dallas_maitre]) {
+          Mqtt_send_DOMOTICZ(String(config.IDXTemp), String(sysvar.celsius[sysvar.dallas_maitre]),"Temperature");
+        }
+        previous_celsius[sysvar.dallas_maitre] = sysvar.celsius[sysvar.dallas_maitre];
       }
 
       if (!discovery_temp) {
@@ -73,29 +78,36 @@ void mqttdallas() {
         device_dimmer_alarm_temp_clear.HA_discovery();
       }
 
-      // uniformisation des valeurs de température ( for en valeur I pour retrouver plus facilement)
+      // uniformisation des valeurs de température
       dallas_wait_log++;
       for (int i = 0; i < deviceCount; i++) {
-
-        if ( sysvar.celsius[i] != previous_celsius[i] || sysvar.celsius[i] != 0.99) {
-          device_temp[i].sendFloat(sysvar.celsius[i]);
-          previous_celsius[i]=sysvar.celsius[i];
-          if ( dallas_wait_log > 5 ) { /// limitation de l'affichage des logs de température
-            char temp_buffer[128]; 
-            snprintf(temp_buffer, sizeof(temp_buffer), "Dallas %d : %.1f\r\n", i, previous_celsius[i]);
-            logging.Set_log_init(temp_buffer,false);
+        // Publication uniquement si température valide (pas sentinelle -127.0 ni erreur DS18B20)
+        if (sysvar.celsius[i] != DEVICE_DISCONNECTED_C && sysvar.celsius[i] != -255.00 && sysvar.celsius[i] >= -50.0) {
+          if (sysvar.celsius[i] != previous_celsius[i]) {
+            device_temp[i].sendFloat(sysvar.celsius[i]);
+            previous_celsius[i] = sysvar.celsius[i];
+            if (dallas_wait_log > 5) {
+              char temp_buffer[128];
+              snprintf(temp_buffer, sizeof(temp_buffer), "Dallas %d : %.1f\r\n", i, previous_celsius[i]);
+              logging.Set_log_init(temp_buffer, false);
+            }
           }
         }
       }
-      if ( dallas_wait_log > 5 ) { dallas_wait_log = 0; }
-      device_temp_master.sendFloat(sysvar.celsius[sysvar.dallas_maitre]);
+      if (dallas_wait_log > 5) { dallas_wait_log = 0; }
+      // Device master : ignorer sentinelle -127.0
+      if (sysvar.celsius[sysvar.dallas_maitre] != DEVICE_DISCONNECTED_C && 
+          sysvar.celsius[sysvar.dallas_maitre] != -255.00 && 
+          sysvar.celsius[sysvar.dallas_maitre] >= -50.0) {
+        device_temp_master.sendFloat(sysvar.celsius[sysvar.dallas_maitre]);
+      }
     }
     // on demande la température suivante pour le prochain cycle
     sensors.requestTemperatures();
   }
 
-  // détection sécurité température
-  if  ( sysvar.celsius[sysvar.dallas_maitre] >= config.maxtemp ) {
+  // détection sécurité température - ignorer sentinelle -127.0
+  if  ( sysvar.celsius[sysvar.dallas_maitre] != -127.0 && sysvar.celsius[sysvar.dallas_maitre] >= config.maxtemp ) {
     // coupure du dimmer
     DEBUG_PRINTLN("détection sécurité température");
 
