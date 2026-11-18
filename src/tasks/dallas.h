@@ -35,7 +35,6 @@ size_t dallas_fail = 0; // compteur d'erreur dallas
 void mqttdallas() {
   if ( is_dallas_present == 1 ) {
     
-    delay(timer_dallas);
     for (int a = 0; a < deviceCount; a++) {
       sysvar.celsius[a]=CheckTemperature("temp_" + devAddrNames[a],addr[a]);
       // gestion des erreurs DS18B20
@@ -43,11 +42,11 @@ void mqttdallas() {
            (sysvar.celsius[a] > 200.00) ) {
         sysvar.celsius[a]=previous_celsius[a];
         dallas_error[a]++;  // incrémente le compteur d'erreur
-        char temp_buffer[128]; // Ajustez la taille en fonction de la longueur maximale attendue
-        snprintf(temp_buffer, sizeof(temp_buffer), "Dallas %d : échec %d\r\n", a, dallas_error[a]);
-        logging.Set_log_init(temp_buffer,true);
-        if ( timer_dallas < DALLAS_TIMEOUT )  { timer_dallas = timer_dallas + 100; ; } // on augmente le timer pour la prochaine lecture
-        if ( temp_reponse_dallas < temp_reponse_dallas_max )  { temp_reponse_dallas = temp_reponse_dallas + 100; ; } // ça permet de s'adapter aux sondes qui répondent mal
+        if (dallas_error[a] >= 2) {
+          char temp_buffer[128]; // Ajustez la taille en fonction de la longueur maximale attendue
+          snprintf(temp_buffer, sizeof(temp_buffer), "Dallas %d : échec %d\r\n", a, dallas_error[a]);
+          logging.Set_log_init(temp_buffer,true);
+        }
       }
       else {
         sysvar.celsius[a] = (roundf(sysvar.celsius[a] * 10) / 10 ) + 0.1; // pour les valeurs min
@@ -180,8 +179,12 @@ void mqttdallas() {
     logging.Set_log_init(buf_int);
     logging.Set_log_init(DALLAS_detected);
     if ( deviceCount > 0 )  {
+      for (int i = 0; i < MAX_DALLAS; i++) {
+        previous_celsius[i] = -127.0;
+      }
       is_dallas_present = 1;
       dallaspresent();
+      sensors.requestTemperatures();
       devices_init(); // initialisation des devices HA
     }
   } 
@@ -201,14 +204,12 @@ void mqttdallas() {
 //***********************************
 
 float CheckTemperature(String label, DeviceAddress deviceAddress){ // NOSONAR
-  SafeVar<float> tempC = sensors.getTempC(deviceAddress);
+  SafeVar<float> tempC = sensors.getTempC(deviceAddress, 3);
   if ( (tempC == DEVICE_DISCONNECTED_C) || (tempC == -255.00) ) {
     // si problème de récupération de la température, on relance la demande
     sensors.requestTemperaturesByAddress(deviceAddress);
-    delay(temp_reponse_dallas);
-    // cas d'une sonde trop longue à préparer les valeurs
-    // attente de 187ms ( temps de réponse de la sonde )
-    tempC = sensors.getTempC(deviceAddress);
+    delay(50);
+    tempC = sensors.getTempC(deviceAddress, 3);
   }
   return tempC;
 }
