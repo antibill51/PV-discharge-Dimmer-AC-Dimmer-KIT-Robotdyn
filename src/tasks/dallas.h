@@ -159,17 +159,23 @@ void mqttdallas() {
   }
 /// cas de recherche de la dallas
   if ( is_dallas_present == 0 && dallas_fail < 10 ) {
-      //// récupération des dallas .
+      //// récupération des dallas (3 passes pour éviter de manquer une sonde au boot)
     Serial.println("start 18b20");
-    sensors.begin();
-    delay(1000);
-    deviceCount = sensors.getDeviceCount();
-    dallas_fail++;  
-    if (deviceCount == 0 ) { // si toujours pas trouvé
-      sensors.begin(); // réinit du bus one wire
-      delay(1500);
-      deviceCount = sensors.getDeviceCount();
+    int max_found = 0;
+    for (int attempt = 0; attempt < 3; attempt++) {
+      ds.reset_search();
+      sensors.begin();
+      delay(250);
+      int found = sensors.getDeviceCount();
+      if (found > max_found) {
+        max_found = found;
+      }
     }
+    if (max_found > MAX_DALLAS) {
+      max_found = MAX_DALLAS;
+    }
+    deviceCount = max_found;
+    dallas_fail++;
 
     char buf_int[12];    // Pour les entiers
     itoa(deviceCount, buf_int, 10);

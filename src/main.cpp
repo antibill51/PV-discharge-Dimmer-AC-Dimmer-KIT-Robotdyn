@@ -300,6 +300,8 @@ IPAddress _ip,_gw,_sn,gatewayIP;   // NOSONAR
 //***********************************
 
 void setup() {
+  pinMode(outputPin, OUTPUT);
+  digitalWrite(outputPin, LOW);
   Serial.begin(115200);
   char temp_buffer[128];
   
@@ -926,6 +928,10 @@ void loop() {
   // Dans loop() :
   if (shouldRestart && millis() >= restartTime) {
       Serial.println("Restarting Dimmer");
+      dimmer.setPower(0);
+      dimmer.setState(OFF);
+      digitalWrite(outputPin, LOW);
+      delay(50);
       ESP.restart();
   }
 

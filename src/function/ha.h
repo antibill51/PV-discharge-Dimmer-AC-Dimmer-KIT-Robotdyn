@@ -588,7 +588,6 @@ void HA_discover(){
     device_cooler.send(stringBool(false));
 
     device_temp_master.HA_discovery();  // discovery fait à la 1ere réception sonde ou mqtt.
-    device_temp_master.sendInt(0);
 
     #ifdef RELAY1
     device_relay1.HA_discovery();

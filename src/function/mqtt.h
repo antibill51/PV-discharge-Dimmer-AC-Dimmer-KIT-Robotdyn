@@ -313,7 +313,6 @@ void callback(char* topic, byte* payload, unsigned int length) {
         device_dimmer_total_power.sendInt(sysvar.puissance_cumul + (sysvar.puissance * config.charge/100));
       }
       device_cooler.send(stringBoolMQTT(sysvar.cooler));
-      device_temp_master.sendInt(sysvar.celsius[sysvar.dallas_maitre]);
       device_dimmer_starting_pow.sendInt(config.startingpow);
       device_dimmer_minpow.sendInt(config.minpow);
       device_dimmer_maxpow.sendInt(config.maxpow);
@@ -345,8 +344,10 @@ void callback(char* topic, byte* payload, unsigned int length) {
         for (int i = 0; i < deviceCount; i++) {      //NOSONAR
           device_temp[i].sendFloat(sysvar.celsius[i]);
         }
-        device_temp_master.sendFloat(sysvar.celsius[sysvar.dallas_maitre]);
-        Serial.println(sysvar.celsius[sysvar.dallas_maitre]);
+        if (sysvar.dallas_valid && sysvar.celsius[sysvar.dallas_maitre] > -100.0) {
+          device_temp_master.sendFloat(sysvar.celsius[sysvar.dallas_maitre]);
+          Serial.println(sysvar.celsius[sysvar.dallas_maitre]);
+        }
         device_dimmer_alarm_temp.send(stringBoolMQTT(sysvar.security));
         device_dimmer_maxtemp.sendInt(config.maxtemp);
       }
