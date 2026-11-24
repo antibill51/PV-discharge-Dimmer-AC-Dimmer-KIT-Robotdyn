@@ -97,7 +97,8 @@ void mqttdallas() {
       }
       if (dallas_wait_log > 5) { dallas_wait_log = 0; }
       // Device master : ignorer sentinelle -127.0
-      if (sysvar.celsius[sysvar.dallas_maitre] != DEVICE_DISCONNECTED_C && 
+      if (sysvar.dallas_valid && 
+          sysvar.celsius[sysvar.dallas_maitre] != DEVICE_DISCONNECTED_C && 
           sysvar.celsius[sysvar.dallas_maitre] != -255.00 && 
           sysvar.celsius[sysvar.dallas_maitre] >= -50.0) {
         device_temp_master.sendFloat(sysvar.celsius[sysvar.dallas_maitre]);

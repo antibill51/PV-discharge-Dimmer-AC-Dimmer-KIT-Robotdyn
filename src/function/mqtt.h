@@ -143,9 +143,11 @@ void callback(char* topic, byte* payload, unsigned int length) {
       device_dimmer_maxtemp.sendInt(config.maxtemp);
       device_dimmer_alarm_temp_clear.HA_discovery();
     }
-    device_temp[sysvar.dallas_maitre].sendInt(sysvar.celsius[sysvar.dallas_maitre]);
-    Serial.println(sysvar.celsius[sysvar.dallas_maitre]);
-    device_temp_master.sendInt(sysvar.celsius[sysvar.dallas_maitre]);
+    if (sysvar.dallas_valid) {  // jamais de 0 avant la 1ère valeur valide
+      device_temp[sysvar.dallas_maitre].sendFloat(sysvar.celsius[sysvar.dallas_maitre]);
+      Serial.println(sysvar.celsius[sysvar.dallas_maitre]);
+      device_temp_master.sendFloat(sysvar.celsius[sysvar.dallas_maitre]);
+    }
     if (sysvar.celsius[sysvar.dallas_maitre] != temperaturemqtt ) {
       sysvar.celsius[sysvar.dallas_maitre] = temperaturemqtt;
       sysvar.dallas_valid = true;
