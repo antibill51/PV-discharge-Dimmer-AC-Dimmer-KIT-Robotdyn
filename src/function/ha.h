@@ -326,6 +326,10 @@ HA device_timer_temp_relay1;
 HA device_timer_temp_relay2;
 HA device_timer_cible;
 
+// Groupes SSR
+HA device_group_temp[MAX_SSR_GROUPS];
+HA device_group_power[MAX_SSR_GROUPS];
+
 void devices_init(){
   /// création des sensors
   device_dimmer.Set_name("Puissance");
@@ -613,6 +617,22 @@ void devices_init(){
   device_timer_cible.Set_entity_type("sensor");
   device_timer_cible.Set_retain_flag(true);
 
+  for (int g = 0; g < MAX_SSR_GROUPS; g++) {
+    String gname = String(config.groups[g].name);
+    String gid = "group_" + String(g + 1);
+    device_group_temp[g].Set_name(gname + " Température");
+    device_group_temp[g].Set_object_id(gid + "_temp");
+    device_group_temp[g].Set_dev_cla("temperature");
+    device_group_temp[g].Set_unit_of_meas("°C");
+    device_group_temp[g].Set_stat_cla("measurement");
+
+    device_group_power[g].Set_name(gname + " Puissance");
+    device_group_power[g].Set_object_id(gid + "_power");
+    device_group_power[g].Set_dev_cla("power");
+    device_group_power[g].Set_unit_of_meas("W");
+    device_group_power[g].Set_stat_cla("measurement");
+  }
+
 }
 
 void HA_discover(){
@@ -698,6 +718,14 @@ void HA_discover(){
     device_dimmer_start_ssr.sendInt(config.get_start_ssr());
 
     device_dimmer_save.HA_discovery();
+
+    for (int g = 0; g < MAX_SSR_GROUPS; g++) {
+      if (config.groups[g].active) {
+        device_group_temp[g].HA_discovery();
+        device_group_power[g].HA_discovery();
+        device_group_power[g].sendInt(0);
+      }
+    }
   }
 }
 #endif

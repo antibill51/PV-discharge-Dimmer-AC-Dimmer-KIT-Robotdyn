@@ -86,6 +86,11 @@ void mqttdallas() {
         if (sysvar.celsius[i] != DEVICE_DISCONNECTED_C && sysvar.celsius[i] != -255.00 && sysvar.celsius[i] >= -50.0) {
           if (sysvar.celsius[i] != previous_celsius[i]) {
             device_temp[i].sendFloat(sysvar.celsius[i]);
+            for (int g = 0; g < MAX_SSR_GROUPS; g++) {
+              if (config.groups[g].active && strcasecmp(devAddrNames[i].c_str(), config.groups[g].dallas_addr) == 0) {
+                device_group_temp[g].sendFloat(sysvar.celsius[i], 1);
+              }
+            }
             previous_celsius[i] = sysvar.celsius[i];
             if (dallas_wait_log > 5) {
               char temp_buffer[128];
