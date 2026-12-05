@@ -739,6 +739,10 @@ void call_pages() {
       logging.Set_log_init(config.saveConfiguration().c_str()); // sauvegarde de la configuration
       logging.Set_log_init(mqtt_config.savemqtt().c_str()); // sauvegarde et récupération de la log MQTT
     }
+    if (has("MQTT"))     { mqtt_config.mqtt = (val("MQTT") == "1" || val("MQTT") == "true"); mqtt_config.savemqtt(); }
+    if (has("HA"))       { config.HA = (val("HA") == "1" || val("HA") == "true"); config.saveConfiguration(); }
+    if (has("JEEDOM"))   { config.JEEDOM = (val("JEEDOM") == "1" || val("JEEDOM") == "true"); config.saveConfiguration(); }
+    if (has("DOMOTICZ")) { config.DOMOTICZ = (val("DOMOTICZ") == "1" || val("DOMOTICZ") == "true"); config.saveConfiguration(); }
 
     request->send(200, "application/json", getconfig().c_str());
   });

@@ -1064,7 +1064,7 @@ const App = {
       const params = new URLSearchParams();
       for (const [k, v] of Object.entries(data.general)) params.set(k, v);
       try {
-        await fetch('/get?' + params.toString());
+        await fetch('/get', { method: 'POST', body: params });
         this.replaceLastLog(log, this.t('backup.ok', { title: titleGen }), 'success');
       } catch (e) { this.replaceLastLog(log, this.t('backup.fail', { title: titleGen }), 'danger'); }
     } else {
@@ -1075,27 +1075,18 @@ const App = {
       this.appendLog(log, this.t('backup.loading', { title: titleMqtt }), 'info');
       const params = new URLSearchParams();
       for (const [k, v] of Object.entries(data.mqtt)) {
-        if (mqttToggles.includes(k)) continue;
-        params.set(mqttRemap[k] || k, v);
+        if (mqttToggles.includes(k)) {
+          params.set(k, toBool(v) ? '1' : '0');
+        } else {
+          params.set(mqttRemap[k] || k, v);
+        }
       }
       try {
-        await fetch('/get?' + params.toString());
+        await fetch('/get', { method: 'POST', body: params });
         this.replaceLastLog(log, this.t('backup.ok', { title: titleMqtt }), 'success');
       } catch (e) { this.replaceLastLog(log, this.t('backup.fail', { title: titleMqtt }), 'danger'); }
     } else {
       this.appendLog(log, this.t('backup.absent', { title: titleMqtt }), 'warn');
-    }
-
-    for (const key of mqttToggles) {
-      if (!data.mqtt) continue;
-      const target = data.mqtt[key];
-      const current = currentMqtt[key];
-      if (target === undefined || current === undefined) continue;
-      if (toBool(target) === toBool(current)) continue;
-      try {
-        await fetch('/get?servermode=' + key);
-        this.appendLog(log, this.t('backup.toggle_to', { key, state: toBool(target) ? this.t('state.on') : this.t('state.off') }), 'success');
-      } catch (e) { this.appendLog(log, this.t('backup.fail', { title: key }), 'danger'); }
     }
 
     const timers = [
@@ -1117,6 +1108,7 @@ const App = {
       } catch (e) { this.replaceLastLog(log, this.t('backup.fail', { title: label }), 'danger'); }
     }
 
+    try { await fetch('/save'); } catch (e) {}
     this.appendLog(log, this.t('backup.restore_done'), 'info');
   },
 
