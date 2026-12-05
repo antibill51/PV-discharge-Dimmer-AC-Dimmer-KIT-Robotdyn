@@ -246,6 +246,8 @@ Programme programme;
 Programme programme_relay1;
 Programme programme_relay2;
 Programme programme_marche_forcee;
+Programme programme_grp[MAX_SSR_GROUPS - 1];
+Programme boost_grp[MAX_SSR_GROUPS - 1];
 
 String getmqtt();
 void savemqtt(const char *filename, const Mqtt &mqtt_config); // NOSONAR
@@ -449,6 +451,14 @@ void setup() {
   programme.saveProgramme();
 
   programme_marche_forcee.set_name("/marche_forcee");
+  for (uint8_t i = 0; i < MAX_SSR_GROUPS - 1; i++) {
+    char pname[16];
+    snprintf(pname, sizeof(pname), "/dimmer_g%u", i + 1);
+    programme_grp[i].set_name(pname);
+    programme_grp[i].loadProgramme();
+    snprintf(pname, sizeof(pname), "/boost_g%u", i + 1);
+    boost_grp[i].set_name(pname);
+  }
 
 #ifdef RELAY1
   programme_relay1.set_name("/relay1");
@@ -779,6 +789,18 @@ void loop() {
   static unsigned long last_wh_ms = millis();
   static float WHrouted = 0.0f;
   static float WHforced = 0.0f;
+  static bool wh_boot_sent = false;
+  if (!wh_boot_sent && mqttConnected && config.HA) {
+    device_dimmer_route_wh.send("0");
+    device_dimmer_force_wh.send("0");
+    for (uint8_t g = 0; g < config.num_groups && g < MAX_SSR_GROUPS; g++) {
+      if (config.groups[g].active) {
+        device_grp_route_wh[g].send("0");
+        device_grp_force_wh[g].send("0");
+      }
+    }
+    wh_boot_sent = true;
+  }
   unsigned long now_wh = millis();
   if (now_wh - last_wh_ms >= 5000) {
     float dt_ms = (float)(now_wh - last_wh_ms);
@@ -875,7 +897,11 @@ void loop() {
     static unsigned long last_cible_update = 0;
     if (sysvar.dallas_valid && (last_cible_update == 0 || millis() - last_cible_update >= 60000UL)) {
       last_cible_update = millis();
-      if (programme.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge)) {
+      int grp0_charge = (config.num_groups > 0 && config.groups[0].active && config.groups[0].charge_w > 0) ? config.groups[0].charge_w : config.charge;
+      if (config.num_groups > 0 && config.groups[0].active && config.groups[0].volume_l > 0) {
+        programme.volume_cumulus = config.groups[0].volume_l;
+      }
+      if (programme.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], grp0_charge)) {
         char buf[96];
         snprintf(buf, sizeof(buf), "Cible dimmer: debut=%s (dur=%dmin, T=%.1f->%dC, V=%dL)",
                  programme.heure_demarrage, programme.last_duree_min,
@@ -892,6 +918,15 @@ void loop() {
         char buf[80];
         snprintf(buf, sizeof(buf), "Cible relay2: debut=%s (dur=%dmin)", programme_relay2.heure_demarrage, programme_relay2.last_duree_min);
         logging.Set_log_init(buf, true);
+      }
+      for (uint8_t i = 0; i < MAX_SSR_GROUPS - 1; i++) {
+        uint8_t gidx = i + 1;
+        if (gidx >= config.num_groups || !config.groups[gidx].active) continue;
+        if (config.groups[gidx].volume_l > 0) programme_grp[i].volume_cumulus = config.groups[gidx].volume_l;
+        int gcharge = config.groups[gidx].charge_w > 0 ? config.groups[gidx].charge_w : config.charge;
+        if (!programme_grp[i].run) {
+          programme_grp[i].update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], gcharge);
+        }
       }
     }
     if (programme.start_progr() ||  programme_marche_forcee.start_progr()) {

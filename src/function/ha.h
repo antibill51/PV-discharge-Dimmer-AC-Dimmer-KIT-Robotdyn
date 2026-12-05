@@ -204,6 +204,12 @@ public:
     }
 
 
+public: void HA_unpublish(){
+    if (name == "none" || object_id.length() == 0 || !entity_type || strlen(entity_type) == 0) return;
+    String topic = String("homeassistant/") + entity_type + "/" + get_node_id() + "/" + object_id + "/config";
+    client.publish(topic.c_str(), "", true);
+}
+
 public: void HA_discovery(){
 
     // protection contre les variables non définies
@@ -319,6 +325,9 @@ HA device_dimmer_force_wh;
 
 // création du boost
 HA device_dimmer_boost;
+HA device_grp_boost[MAX_SSR_GROUPS];
+HA device_grp_route_wh[MAX_SSR_GROUPS];
+HA device_grp_force_wh[MAX_SSR_GROUPS];
 HA device_boost_temp;
 HA device_boost_duration;
 HA device_dimmer_charge1;
@@ -693,7 +702,65 @@ void HA_discover(){
     #endif
 
     // boost
+  uint8_t groups_mask = 0;
+  for (uint8_t i = 0; i < config.num_groups && i < MAX_SSR_GROUPS; i++) {
+    if (config.groups[i].active) groups_mask |= config.groups[i].ssr_mask;
+  }
+  uint8_t active_ssr_mask = (config.charge1 > 0 ? 1 : 0) | (config.charge2 > 0 ? 2 : 0) | (config.charge3 > 0 ? 4 : 0);
+  bool show_classic_boost = (config.num_groups == 0) || ((active_ssr_mask & ~groups_mask) != 0);
+
+  if (show_classic_boost) {
     device_dimmer_boost.HA_discovery();
+  } else {
+    device_dimmer_boost.HA_unpublish();
+  }
+
+  for (uint8_t g = 0; g < MAX_SSR_GROUPS; g++) {
+    char id_buf[24];
+    char name_buf[40];
+    bool active_g = (g < config.num_groups && config.groups[g].active);
+    const char* gname = active_g ? config.groups[g].name : "Groupe";
+
+    snprintf(id_buf, sizeof(id_buf), "boost_g%u", g + 1);
+    snprintf(name_buf, sizeof(name_buf), "BOOST %s", gname);
+    device_grp_boost[g].Set_name(name_buf);
+    device_grp_boost[g].Set_object_id(id_buf);
+    device_grp_boost[g].Set_entity_type("switch");
+    device_grp_boost[g].Set_retain_flag(true);
+
+    snprintf(id_buf, sizeof(id_buf), "route_wh_g%u", g + 1);
+    snprintf(name_buf, sizeof(name_buf), "Routage %s", gname);
+    device_grp_route_wh[g].Set_name(name_buf);
+    device_grp_route_wh[g].Set_object_id(id_buf);
+    device_grp_route_wh[g].Set_unit_of_meas("Wh");
+    device_grp_route_wh[g].Set_stat_cla("total_increasing");
+    device_grp_route_wh[g].Set_dev_cla("energy");
+    device_grp_route_wh[g].Set_icon("mdi:solar-power");
+    device_grp_route_wh[g].Set_entity_type("sensor");
+    device_grp_route_wh[g].Set_retain_flag(true);
+
+    snprintf(id_buf, sizeof(id_buf), "force_wh_g%u", g + 1);
+    snprintf(name_buf, sizeof(name_buf), "Forcé %s", gname);
+    device_grp_force_wh[g].Set_name(name_buf);
+    device_grp_force_wh[g].Set_object_id(id_buf);
+    device_grp_force_wh[g].Set_unit_of_meas("Wh");
+    device_grp_force_wh[g].Set_stat_cla("total_increasing");
+    device_grp_force_wh[g].Set_dev_cla("energy");
+    device_grp_force_wh[g].Set_icon("mdi:lightning-bolt");
+    device_grp_force_wh[g].Set_entity_type("sensor");
+    device_grp_force_wh[g].Set_retain_flag(true);
+
+    if (active_g) {
+      device_grp_boost[g].HA_discovery();
+      device_grp_boost[g].sendInt(0);
+      device_grp_route_wh[g].HA_discovery();
+      device_grp_force_wh[g].HA_discovery();
+    } else {
+      device_grp_boost[g].HA_unpublish();
+      device_grp_route_wh[g].HA_unpublish();
+      device_grp_force_wh[g].HA_unpublish();
+    }
+  }
 
     // entités BOOST supplémentaires
     device_boost_temp.HA_discovery();
@@ -742,16 +809,23 @@ void HA_discover(){
     device_dimmer_save.HA_discovery();
 
     for (int g = 0; g < MAX_SSR_GROUPS; g++) {
-      if (!config.groups[g].active) continue;
-      device_group_temp[g].HA_discovery();
-      device_group_power[g].HA_discovery();
-      device_group_power[g].sendInt(0);
-      device_group_route_wh[g].HA_discovery();
-      device_group_route_wh[g].sendInt(0);
-      device_group_force_wh[g].HA_discovery();
-      device_group_force_wh[g].sendInt(0);
-      device_group_boost[g].HA_discovery();
-      device_group_boost[g].sendInt(0);
+      if (g < config.num_groups && config.groups[g].active) {
+        device_group_temp[g].HA_discovery();
+        device_group_power[g].HA_discovery();
+        device_group_power[g].sendInt(0);
+        device_group_route_wh[g].HA_discovery();
+        device_group_route_wh[g].sendInt(0);
+        device_group_force_wh[g].HA_discovery();
+        device_group_force_wh[g].sendInt(0);
+        device_group_boost[g].HA_discovery();
+        device_group_boost[g].sendInt(0);
+      } else {
+        device_group_temp[g].HA_unpublish();
+        device_group_power[g].HA_unpublish();
+        device_group_route_wh[g].HA_unpublish();
+        device_group_force_wh[g].HA_unpublish();
+        device_group_boost[g].HA_unpublish();
+      }
     }
   }
 }

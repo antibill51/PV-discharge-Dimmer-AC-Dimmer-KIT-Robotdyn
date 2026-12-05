@@ -31,6 +31,8 @@ extern Programme programme;
 extern Programme programme_relay1;
 extern Programme programme_relay2;
 extern Programme programme_marche_forcee;
+extern Programme programme_grp[MAX_SSR_GROUPS - 1];
+extern Programme boost_grp[MAX_SSR_GROUPS - 1];
 extern gestion_puissance unified_dimmer;
 
 extern DNSServer dns;
@@ -342,6 +344,27 @@ void call_pages() {
   // ajout de la commande de boost 2h - transformé en switch
   server.on("/boost", HTTP_POST, [] (AsyncWebServerRequest *request) {
     if (!checkAuth(request)) return;
+    int g = request->hasParam("group") ? request->getParam("group")->value().toInt() : 0;
+    if (g == 1 || g == 2) {
+      Programme& bp = boost_grp[g - 1];
+      int boost_val = request->hasParam("boost") ? request->getParam("boost")->value().toInt() : (bp.run ? 0 : 1);
+      if (boost_val == 1) {
+        bp.run = true;
+        bp.temperature = (g < config.num_groups) ? config.groups[g].boost_max_temp : config.maxtemp;
+        bp.puissance = config.maxpow;
+      } else {
+        bp.run = false;
+        strcpy(bp.heure_demarrage, "00:00");
+        strcpy(bp.heure_arret, "00:00");
+      }
+      JsonDocument doc;
+      doc["boost"] = bp.run ? 1 : 0;
+      doc["boost_endtime"] = bp.heure_arret;
+      doc["temperature"] = bp.temperature;
+      doc["puissance"] = bp.puissance;
+      sendJsonDoc(request, doc);
+      return;
+    }
     if (request->hasParam("boost")) {
       int boost_val = request->getParam("boost")->value().toInt();
       if (boost_val == 1) {
@@ -366,6 +389,21 @@ void call_pages() {
     JsonDocument doc;
     doc["boost"] = programme_marche_forcee.run ? 1 : 0;
     doc["boost_max_temp"] = config.maxtemp;
+  if (config.num_groups > 0) {
+    JsonArray gb = doc["groups_boost"].to<JsonArray>();
+    for (uint8_t g = 0; g < config.num_groups && g < MAX_SSR_GROUPS; g++) {
+      if (!config.groups[g].active) continue;
+      JsonObject o = gb.add<JsonObject>();
+      o["idx"] = g;
+      o["name"] = config.groups[g].name;
+      o["max_temp"] = config.groups[g].boost_max_temp;
+      bool active = (g == 0) ? programme_marche_forcee.run : boost_grp[g - 1].run;
+      o["boost"] = active ? 1 : 0;
+      if (active) {
+        o["endtime"] = (g == 0) ? programme_marche_forcee.heure_arret : boost_grp[g - 1].heure_arret;
+      }
+    }
+  }
     doc["boost_endtime"] = programme_marche_forcee.heure_arret;
     doc["temperature"] = programme_marche_forcee.temperature;
     doc["puissance"] = programme_marche_forcee.puissance;
@@ -399,6 +437,12 @@ void call_pages() {
     });
 
   server.on("/getminuteur", HTTP_ANY, [] (AsyncWebServerRequest *request) {
+    if (request->hasParam("group")) {
+      int g = request->getParam("group")->value().toInt();
+      if (g == 1) { request->send(200, "application/json", getMinuteur(programme_grp[0])); return; }
+      if (g == 2) { request->send(200, "application/json", getMinuteur(programme_grp[1])); return; }
+      request->send(200, "application/json", getMinuteur(programme)); return;
+    }
     if (request->hasParam("dimmer")) { request->send(200, "application/json",  getMinuteur(programme)); }
     else if (request->hasParam("relay1")) { request->send(200, "application/json",  getMinuteur(programme_relay1)); }
     else if (request->hasParam("relay2")) { request->send(200, "application/json",  getMinuteur(programme_relay2)); }
@@ -586,9 +630,11 @@ void call_pages() {
       gr.charge_w = g["charge_w"] | 0;
       gr.volume_l = g["volume_l"] | 200;
       gr.priority = g["priority"] | (config.num_groups + 1);
+      gr.boost_max_temp = g["boost_max_temp"] | 60;
       config.num_groups++;
     }
     config.saveConfiguration();
+    HA_discover();
     request->send(200, "application/json", "{\"ok\":true}");
   });
 
@@ -883,6 +929,21 @@ void fillStateJson(JsonDocument& doc) {
     doc["boost"] = 0;
   }
   doc["boost_max_temp"] = config.maxtemp;
+  if (config.num_groups > 0) {
+    JsonArray gb = doc["groups_boost"].to<JsonArray>();
+    for (uint8_t g = 0; g < config.num_groups && g < MAX_SSR_GROUPS; g++) {
+      if (!config.groups[g].active) continue;
+      JsonObject o = gb.add<JsonObject>();
+      o["idx"] = g;
+      o["name"] = config.groups[g].name;
+      o["max_temp"] = config.groups[g].boost_max_temp;
+      bool active = (g == 0) ? programme_marche_forcee.run : boost_grp[g - 1].run;
+      o["boost"] = active ? 1 : 0;
+      if (active) {
+        o["endtime"] = (g == 0) ? programme_marche_forcee.heure_arret : boost_grp[g - 1].heure_arret;
+      }
+    }
+  }
     // affichage des température et adresse des sondes dallas
   char key[12];
   for (int i = 0; i < MAX_DALLAS; i++) {
@@ -968,6 +1029,7 @@ void fillConfigJson(JsonDocument& doc) {
     g["charge_w"] = config.groups[i].charge_w;
     g["volume_l"] = config.groups[i].volume_l;
     g["priority"] = config.groups[i].priority;
+    g["boost_max_temp"] = config.groups[i].boost_max_temp;
   }
 }
 

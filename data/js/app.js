@@ -127,12 +127,14 @@ const App = {
                 <span class="state-label">${this.t('dash.relay2')}</span>
                 <span class="state-value off clickable" id="st-relay2" data-action="relay2">N/A</span>
               </div>
-              <div class="state-item">
-                <div>
-                  <span class="state-label">${this.t('dash.boost')}</span>
-                  <div class="state-sub" id="st-boost-info">${this.t('dash.boost_max_label', { v: 'N/A°C' })}</div>
+              <div id="st-boost-container">
+                <div class="state-item">
+                  <div>
+                    <span class="state-label">${this.t('dash.boost')}</span>
+                    <div class="state-sub" id="st-boost-info">${this.t('dash.boost_max_label', { v: 'N/A°C' })}</div>
+                  </div>
+                  <span class="state-value off clickable" id="st-boost" data-action="boost">N/A</span>
                 </div>
-                <span class="state-value off clickable" id="st-boost" data-action="boost">N/A</span>
               </div>
             </div>
           </div>
@@ -223,14 +225,36 @@ const App = {
     this.setState('st-relay2', d.relay2 === 1 || d.relay2 === '1' || d.relay2 === true,
       this.t('state.on'), this.t('state.off'), 'on', 'off');
 
-    const boostActive = d.boost === 1 || d.boost === '1' || d.boost === true;
-    this.setState('st-boost', boostActive, this.t('state.on'), this.t('state.off'), 'on', 'off');
-    const boostInfo = document.getElementById('st-boost-info');
-    if (boostInfo) {
-      const maxT = d.boost_max_temp || 'N/A';
-      boostInfo.textContent = boostActive && d.boost_endtime
-        ? this.t('state.boost_info', { end: d.boost_endtime, max: maxT })
-        : this.t('state.boost_max', { max: maxT });
+    const boostCont = document.getElementById('st-boost-container');
+    if (boostCont && Array.isArray(d.groups_boost) && d.groups_boost.length > 0) {
+      boostCont.innerHTML = d.groups_boost.map(g => {
+        const active = g.boost === 1 || g.boost === '1' || g.boost === true;
+        const maxT = g.max_temp || 'N/A';
+        const info = active && g.endtime
+          ? this.t('state.boost_info', { end: g.endtime, max: maxT })
+          : this.t('state.boost_max', { max: maxT });
+        return `
+          <div class="state-item">
+            <div>
+              <span class="state-label">${this.t('dash.boost')} (${this.esc(g.name || ('Groupe ' + (g.idx + 1)))})</span>
+              <div class="state-sub">${info}</div>
+            </div>
+            <span class="state-value ${active ? 'on' : 'off'} clickable" data-action="boost" data-group="${g.idx}">${active ? this.t('state.on') : this.t('state.off')}</span>
+          </div>`;
+      }).join('');
+      boostCont.querySelectorAll('[data-action="boost"]').forEach(el => {
+        el.addEventListener('click', () => this.toggleState('boost', el));
+      });
+    } else {
+      const boostActive = d.boost === 1 || d.boost === '1' || d.boost === true;
+      this.setState('st-boost', boostActive, this.t('state.on'), this.t('state.off'), 'on', 'off');
+      const boostInfo = document.getElementById('st-boost-info');
+      if (boostInfo) {
+        const maxT = d.boost_max_temp || 'N/A';
+        boostInfo.textContent = boostActive && d.boost_endtime
+          ? this.t('state.boost_info', { end: d.boost_endtime, max: maxT })
+          : this.t('state.boost_max', { max: maxT });
+      }
     }
 
     // Alert
@@ -317,11 +341,13 @@ const App = {
       if (action === 'relay1') await fetch('/get?relay1=2');
       else if (action === 'relay2') await fetch('/get?relay2=2');
       else if (action === 'boost') {
-        // toggle boost: si actif, on l'arrête (0), sinon on l'active (1)
-        const currentState = parseInt(document.getElementById('st-boost').textContent) || 0;
-        const newState = currentState === 1 ? 0 : 1;
+        const target = el || document.getElementById('st-boost');
+        const isOn = target && target.classList.contains('on');
+        const newState = isOn ? 0 : 1;
         const formData = new FormData();
         formData.append('boost', newState.toString());
+        const grp = target && target.dataset && target.dataset.group !== undefined ? target.dataset.group : null;
+        if (grp !== null) formData.append('group', grp);
         await fetch('/boost', { method: 'POST', body: formData });
       }
       setTimeout(() => this.refreshDashboard(), 500);
@@ -558,9 +584,11 @@ const App = {
         </div>`;
       host.appendChild(card);
     }
-    this._ssrGroups = (groups.length ? groups : [{ active: true, name: 'Groupe 1', ssr_mask: 1, dallas_addr: '', maxtemp: 60, trigger: 10, charge_w: 0, volume_l: 200, priority: 1 }]).slice(0, 3);
+    this._ssrGroups = (groups || []).slice(0, 3);
     this._dallasAddrs = dallasAddrs;
-    const draw = () => {
+    const cardBody = card.querySelector('.card-body');
+    const draw = (showBody = this._ssrGroups.length > 0) => {
+      if (cardBody) cardBody.style.display = showBody ? '' : 'none';
       const list = document.getElementById('ssr-groups-list');
       const usedMask = (idx) => this._ssrGroups.reduce((m, g, i) => i === idx ? m : (m | (g.ssr_mask || 0)), 0);
       list.innerHTML = this._ssrGroups.map((g, idx) => {
@@ -574,12 +602,13 @@ const App = {
         return `<div class="form-row" style="border:1px solid var(--border);padding:.75rem;border-radius:6px;margin-bottom:.75rem">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem">
             <input type="text" class="form-control grp-name" data-idx="${idx}" value="${g.name || 'Groupe ' + (idx + 1)}" style="max-width:200px">
-            ${this._ssrGroups.length > 1 ? `<button type="button" class="btn btn-danger btn-sm grp-del" data-idx="${idx}">Supprimer</button>` : ''}
+            <button type="button" class="btn btn-danger btn-sm grp-del" data-idx="${idx}">Supprimer</button>
           </div>
           <div style="margin-bottom:.5rem">${ssrBoxes}</div>
           <div class="grid-3" style="gap:.5rem">
             <div><label>Sonde Dallas</label><select class="form-control grp-dallas" data-idx="${idx}">${dallasOpts}</select></div>
             <div><label>Temp max (°C)</label><input type="number" class="form-control grp-maxtemp" data-idx="${idx}" value="${g.maxtemp ?? 60}"></div>
+            <div><label>Temp boost (°C)</label><input type="number" class="form-control grp-boosttemp" data-idx="${idx}" value="${g.boost_max_temp ?? 60}"></div>
             <div><label>Trigger (%)</label><input type="number" class="form-control grp-trigger" data-idx="${idx}" value="${g.trigger ?? 10}"></div>
             <div><label>Volume (L)</label><input type="number" class="form-control grp-vol" data-idx="${idx}" value="${g.volume_l ?? 200}"></div>
             <div><label>Priorité</label><input type="number" min="1" max="3" class="form-control grp-prio" data-idx="${idx}" value="${g.priority ?? (idx + 1)}"></div>
@@ -593,7 +622,7 @@ const App = {
       });
       list.querySelectorAll('.grp-del').forEach(btn => btn.onclick = () => {
         this._ssrGroups.splice(+btn.dataset.idx, 1);
-        draw();
+        draw(true);
       });
       const bind = (cls, key, num) => list.querySelectorAll(cls).forEach(el => el.onchange = () => {
         this._ssrGroups[+el.dataset.idx][key] = num ? (+el.value || 0) : el.value;
@@ -601,6 +630,7 @@ const App = {
       bind('.grp-name', 'name', false);
       bind('.grp-dallas', 'dallas_addr', false);
       bind('.grp-maxtemp', 'maxtemp', true);
+      bind('.grp-boosttemp', 'boost_max_temp', true);
       bind('.grp-trigger', 'trigger', true);
       bind('.grp-vol', 'volume_l', true);
       bind('.grp-prio', 'priority', true);
@@ -808,6 +838,18 @@ const App = {
   async loadMinuteur() {
     const tabs = ['dimmer', 'relay1', 'relay2'];
     const labels = { dimmer: this.t('tab.dimmer'), relay1: this.t('tab.relay1'), relay2: this.t('tab.relay2') };
+    try {
+      const cfg = await (await fetch('/config')).json();
+      if (Array.isArray(cfg.groups)) {
+        cfg.groups.forEach((g, idx) => {
+          if (g && g.active !== false) {
+            const key = 'group=' + idx;
+            tabs.push(key);
+            labels[key] = g.name || ('Groupe ' + (idx + 1));
+          }
+        });
+      }
+    } catch (e) {}
     document.getElementById('pageContent').innerHTML = `
       <h2 class="page-title">${this.t('page.minuteur')}</h2>
       <div id="minuteur-status" class="alert alert-success" style="display:none"></div>
@@ -854,7 +896,7 @@ const App = {
                     <label>${this.t('form.temperature_consigne')}</label>
                     <input type="number" class="form-control" id="temperature_${t}" min="0" max="100" step="1">
                   </div>
-                  ${t === 'dimmer' ? `
+                  ${(t === 'dimmer' || t.startsWith('group=')) ? `
                   <div class="form-group">
                     <label>${this.t('form.puissance')}</label>
                     <input type="number" class="form-control" id="puissance_${t}" min="0" max="100" step="1">
@@ -893,7 +935,7 @@ const App = {
         const res = await fetch('/getminuteur?' + t);
         const data = await res.json();
         const fields = ['heure_demarrage', 'heure_arret', 'temperature', 'volume_cumulus', 'heure_cible'];
-        if (t === 'dimmer') fields.push('puissance');
+        if (t === 'dimmer' || t.startsWith('group=')) fields.push('puissance');
         fields.forEach(f => {
           const el = document.getElementById(f + '_' + t);
           if (el && data[f] !== undefined) el.value = data[f];
@@ -911,14 +953,16 @@ const App = {
 
     // Bind forms
     for (const t of tabs) {
-      document.getElementById('form-' + t).addEventListener('submit', async (e) => {
+      const form = document.getElementById('form-' + t);
+      if (!form) continue;
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!e.target.checkValidity()) { e.target.reportValidity(); return; }
         const params = new URLSearchParams();
         params.set('heure_demarrage', document.getElementById('heure_demarrage_' + t).value);
         params.set('heure_arret', document.getElementById('heure_arret_' + t).value);
         params.set('temperature', document.getElementById('temperature_' + t).value);
-        if (t === 'dimmer') params.set('puissance', document.getElementById('puissance_' + t).value);
+        if (t === 'dimmer' || t.startsWith('group=')) params.set('puissance', document.getElementById('puissance_' + t).value);
         params.set('mode_cible', document.getElementById('mode_cible_' + t).checked ? '1' : '0');
         params.set('volume_cumulus', document.getElementById('volume_cumulus_' + t).value);
         params.set('heure_cible', document.getElementById('heure_cible_' + t).value);
@@ -1040,16 +1084,25 @@ const App = {
     document.getElementById('btn-browser-restore').addEventListener('click', () => this.doBrowserRestore());
   },
 
-  async doBackup() {
-    const log = 'backup-log';
-    document.getElementById(log).innerHTML = '';
-    const requests = [
+  getBackupRequests() {
+    return [
       { title: this.t('backup.req.general'), url: '/config', key: 'general' },
       { title: this.t('backup.req.mqtt'), url: '/getmqtt', key: 'mqtt' },
+      { title: 'Groupes SSR', url: '/ssr_groups', key: 'ssr_groups' },
+      { title: 'Seuils', url: '/getseuil', key: 'seuil' },
       { title: this.t('backup.req.timer_dimmer'), url: '/getminuteur?dimmer', key: 'dimmer_timer' },
       { title: this.t('backup.req.timer_relay1'), url: '/getminuteur?relay1', key: 'relay1_timer' },
       { title: this.t('backup.req.timer_relay2'), url: '/getminuteur?relay2', key: 'relay2_timer' },
+      { title: 'Minuteur Groupe 1', url: '/getminuteur?group=0', key: 'group0_timer' },
+      { title: 'Minuteur Groupe 2', url: '/getminuteur?group=1', key: 'group1_timer' },
+      { title: 'Minuteur Groupe 3', url: '/getminuteur?group=2', key: 'group2_timer' },
     ];
+  },
+
+  async doBackup() {
+    const log = 'backup-log';
+    document.getElementById(log).innerHTML = '';
+    const requests = this.getBackupRequests();
 
     const backup = {};
     let hasError = false;
@@ -1100,13 +1153,7 @@ const App = {
   async doBrowserBackup() {
     const log = 'browser-log';
     document.getElementById(log).innerHTML = '';
-    const requests = [
-      { title: this.t('backup.req.general'), url: '/config', key: 'general' },
-      { title: this.t('backup.req.mqtt'), url: '/getmqtt', key: 'mqtt' },
-      { title: this.t('backup.req.timer_dimmer'), url: '/getminuteur?dimmer', key: 'dimmer_timer' },
-      { title: this.t('backup.req.timer_relay1'), url: '/getminuteur?relay1', key: 'relay1_timer' },
-      { title: this.t('backup.req.timer_relay2'), url: '/getminuteur?relay2', key: 'relay2_timer' },
-    ];
+    const requests = this.getBackupRequests();
     const backup = {};
     let hasError = false;
     for (const req of requests) {
@@ -1190,10 +1237,39 @@ const App = {
       this.appendLog(log, this.t('backup.absent', { title: titleMqtt }), 'warn');
     }
 
+    if (data.ssr_groups) {
+      this.appendLog(log, this.t('backup.loading', { title: 'Groupes SSR' }), 'info');
+      try {
+        await fetch('/setgroups', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data.ssr_groups),
+        });
+        this.replaceLastLog(log, this.t('backup.ok', { title: 'Groupes SSR' }), 'success');
+      } catch (e) { this.replaceLastLog(log, this.t('backup.fail', { title: 'Groupes SSR' }), 'danger'); }
+    } else {
+      this.appendLog(log, this.t('backup.absent', { title: 'Groupes SSR' }), 'warn');
+    }
+
+    if (data.seuil) {
+      this.appendLog(log, this.t('backup.loading', { title: 'Seuils' }), 'info');
+      const params = new URLSearchParams();
+      for (const [k, v] of Object.entries(data.seuil)) params.set(k, v);
+      try {
+        await fetch('/setseuil?' + params.toString());
+        this.replaceLastLog(log, this.t('backup.ok', { title: 'Seuils' }), 'success');
+      } catch (e) { this.replaceLastLog(log, this.t('backup.fail', { title: 'Seuils' }), 'danger'); }
+    } else {
+      this.appendLog(log, this.t('backup.absent', { title: 'Seuils' }), 'warn');
+    }
+
     const timers = [
       ['dimmer_timer', 'dimmer', this.t('backup.req.timer_dimmer')],
       ['relay1_timer', 'relay1', this.t('backup.req.timer_relay1')],
       ['relay2_timer', 'relay2', this.t('backup.req.timer_relay2')],
+      ['group0_timer', 'group=0', 'Minuteur Groupe 1'],
+      ['group1_timer', 'group=1', 'Minuteur Groupe 2'],
+      ['group2_timer', 'group=2', 'Minuteur Groupe 3'],
     ];
     for (const [field, type, label] of timers) {
       if (!data[field]) {

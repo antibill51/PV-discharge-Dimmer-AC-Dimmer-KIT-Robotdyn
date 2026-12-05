@@ -113,6 +113,7 @@ struct SSRGroupConfig {
   uint16_t charge_w = 0;
   uint16_t volume_l = 200;
   uint8_t priority = 1;
+  uint8_t boost_max_temp = 60;
 };
 
 struct Config {
@@ -261,21 +262,11 @@ public:
         gr.charge_w = g["charge_w"] | 0;
         gr.volume_l = g["volume_l"] | 200;
         gr.priority = g["priority"] | (num_groups + 1);
+        gr.boost_max_temp = g["boost_max_temp"] | 60;
         num_groups++;
       }
     } else {
-      // Migration v1 -> Groupe 1 par défaut
-      num_groups = 1;
-      groups[0].active = true;
-      strlcpy(groups[0].name, "Groupe 1", sizeof(groups[0].name));
-      groups[0].ssr_mask = (charge1 > 0 ? 1 : 0) | (charge2 > 0 ? 2 : 0) | (charge3 > 0 ? 4 : 0);
-      if (groups[0].ssr_mask == 0) groups[0].ssr_mask = 1;
-      strlcpy(groups[0].dallas_addr, DALLAS, sizeof(groups[0].dallas_addr));
-      groups[0].maxtemp = maxtemp;
-      groups[0].trigger = trigger;
-      groups[0].charge_w = charge;
-      groups[0].volume_l = 200;
-      groups[0].priority = 1;
+      num_groups = 0;
     }
 
     return message;
@@ -344,6 +335,7 @@ public:
       g["charge_w"] = groups[i].charge_w;
       g["volume_l"] = groups[i].volume_l;
       g["priority"] = groups[i].priority;
+      g["boost_max_temp"] = groups[i].boost_max_temp;
     }
 
     // Serialize JSON to file
