@@ -618,6 +618,7 @@ void devices_init(){
   device_timer_cible.Set_retain_flag(true);
 
   for (int g = 0; g < MAX_SSR_GROUPS; g++) {
+    if (!config.groups[g].active) continue;
     String gname = String(config.groups[g].name);
     String gid = "group_" + String(g + 1);
     device_group_temp[g].Set_name(gname + " Température");
