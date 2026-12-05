@@ -101,6 +101,20 @@ public: void Set_log_init(const char* setter, bool logtime = false) {
 };  // fin de la structure Logs
 
 
+#define MAX_SSR_GROUPS 3
+
+struct SSRGroupConfig {
+  bool active = false;
+  char name[24] = "Groupe 1";
+  uint8_t ssr_mask = 0;   // bit0=SSR1, bit1=SSR2, bit2=SSR3
+  char dallas_addr[17] = "";
+  uint8_t maxtemp = 60;
+  uint8_t trigger = 10;
+  uint16_t charge_w = 0;
+  uint16_t volume_l = 200;
+  uint8_t priority = 1;
+};
+
 struct Config {
 
 public:
@@ -143,6 +157,8 @@ public:
   int mintemp = 0;
   bool auth_enabled = false;
   String auth_pass = "";
+  SSRGroupConfig groups[MAX_SSR_GROUPS];
+  uint8_t num_groups = 0;
 
   void check_trigger() {
     if (trigger < 0) { trigger = 0; }
@@ -229,6 +245,39 @@ public:
 
     configFile.close();
 
+    // Chargement ou migration automatique des groupes SSR
+    if (doc["groups"].is<JsonArray>()) {
+      JsonArray arr = doc["groups"].as<JsonArray>();
+      num_groups = 0;
+      for (JsonObject g : arr) {
+        if (num_groups >= MAX_SSR_GROUPS) break;
+        SSRGroupConfig &gr = groups[num_groups];
+        gr.active = g["active"] | true;
+        strlcpy(gr.name, g["name"] | "Groupe", sizeof(gr.name));
+        gr.ssr_mask = g["ssr_mask"] | 0;
+        strlcpy(gr.dallas_addr, g["dallas_addr"] | DALLAS, sizeof(gr.dallas_addr));
+        gr.maxtemp = g["maxtemp"] | maxtemp;
+        gr.trigger = g["trigger"] | trigger;
+        gr.charge_w = g["charge_w"] | 0;
+        gr.volume_l = g["volume_l"] | 200;
+        gr.priority = g["priority"] | (num_groups + 1);
+        num_groups++;
+      }
+    } else {
+      // Migration v1 -> Groupe 1 par défaut
+      num_groups = 1;
+      groups[0].active = true;
+      strlcpy(groups[0].name, "Groupe 1", sizeof(groups[0].name));
+      groups[0].ssr_mask = (charge1 > 0 ? 1 : 0) | (charge2 > 0 ? 2 : 0) | (charge3 > 0 ? 4 : 0);
+      if (groups[0].ssr_mask == 0) groups[0].ssr_mask = 1;
+      strlcpy(groups[0].dallas_addr, DALLAS, sizeof(groups[0].dallas_addr));
+      groups[0].maxtemp = maxtemp;
+      groups[0].trigger = trigger;
+      groups[0].charge_w = charge;
+      groups[0].volume_l = 200;
+      groups[0].priority = 1;
+    }
+
     return message;
   }
 
@@ -283,6 +332,20 @@ public:
     doc["auth_enabled"] = auth_enabled;
     doc["auth_pass"] = auth_pass;
 
+    JsonArray arr = doc["groups"].to<JsonArray>();
+    for (uint8_t i = 0; i < num_groups && i < MAX_SSR_GROUPS; i++) {
+      JsonObject g = arr.add<JsonObject>();
+      g["active"] = groups[i].active;
+      g["name"] = groups[i].name;
+      g["ssr_mask"] = groups[i].ssr_mask;
+      g["dallas_addr"] = groups[i].dallas_addr;
+      g["maxtemp"] = groups[i].maxtemp;
+      g["trigger"] = groups[i].trigger;
+      g["charge_w"] = groups[i].charge_w;
+      g["volume_l"] = groups[i].volume_l;
+      g["priority"] = groups[i].priority;
+    }
+
     // Serialize JSON to file
     if (serializeJson(doc, configFile) == 0) {
       Serial.println(F("Failed to write to file"));
@@ -303,6 +366,24 @@ public:
     if (charge1 > 0) active[n++] = 1;
     if (charge2 > 0) active[n++] = 2;
     if (charge3 > 0) active[n++] = 3;
+    if (n == 0) return 0;
+    int offset = 0;
+    if (n > 1 && alternate_ssr > 0) {
+      time_t now = time(nullptr);
+      if (now > 1700000000L) {
+        long period = (alternate_ssr == 1) ? (now / 86400L) : ((now + 3L * 86400L) / 604800L);
+        offset = period % n;
+      }
+    }
+    return active[offset];
+  }
+
+  int get_group_start_ssr(uint8_t ssr_mask) {
+    int active[3];
+    int n = 0;
+    if ((ssr_mask & 1) && charge1 > 0) active[n++] = 1;
+    if ((ssr_mask & 2) && charge2 > 0) active[n++] = 2;
+    if ((ssr_mask & 4) && charge3 > 0) active[n++] = 3;
     if (n == 0) return 0;
     int offset = 0;
     if (n > 1 && alternate_ssr > 0) {

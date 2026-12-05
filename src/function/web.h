@@ -900,6 +900,20 @@ String getconfig() {
   doc["alternate_ssr"] = config.alternate_ssr;
   doc["trigger"] = config.trigger;
 
+  JsonArray garr = doc["groups"].to<JsonArray>();
+  for (uint8_t i = 0; i < config.num_groups && i < MAX_SSR_GROUPS; i++) {
+    JsonObject g = garr.add<JsonObject>();
+    g["active"] = config.groups[i].active;
+    g["name"] = config.groups[i].name;
+    g["ssr_mask"] = config.groups[i].ssr_mask;
+    g["dallas_addr"] = config.groups[i].dallas_addr;
+    g["maxtemp"] = config.groups[i].maxtemp;
+    g["trigger"] = config.groups[i].trigger;
+    g["charge_w"] = config.groups[i].charge_w;
+    g["volume_l"] = config.groups[i].volume_l;
+    g["priority"] = config.groups[i].priority;
+  }
+
   serializeJson(doc, configweb);
   return String(configweb);
 }
