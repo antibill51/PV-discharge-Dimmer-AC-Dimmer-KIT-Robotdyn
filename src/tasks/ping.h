@@ -34,8 +34,7 @@ void ping() {
     sysvar.pingfail++;
     if (sysvar.pingfail > 3 && sysvar.ping == true) {
       Serial.print("[HTTP PING] connexion lost reboot ");
-      dimmer.setPower(0);
-      dimmer.setState(OFF);
+      unified_dimmer.dimmer_off();
       digitalWrite(outputPin, LOW);
       delay(50);
       ESP.restart();

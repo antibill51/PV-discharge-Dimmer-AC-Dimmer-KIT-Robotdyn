@@ -968,8 +968,7 @@ void loop() {
   // Dans loop() :
   if (shouldRestart && millis() >= restartTime) {
       Serial.println("Restarting Dimmer");
-      dimmer.setPower(0);
-      dimmer.setState(OFF);
+      unified_dimmer.dimmer_off();
       digitalWrite(outputPin, LOW);
       delay(50);
       ESP.restart();
