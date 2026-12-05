@@ -202,7 +202,7 @@ const App = {
     const dimmer = parseFloat(d.dimmer) || 100;
 
     // Update gauges
-    const maxPower = Math.max(dimmer, power, 100);
+    const maxPower = parseFloat(d.charge) || Math.max(power, 100);
     this.setGauge('gaugePower', power, maxPower, ['var(--success)', 'var(--warning)', 'var(--danger)']);
     const valEl = document.getElementById('gaugePowerVal');
     if (valEl) valEl.textContent = Math.round(power);

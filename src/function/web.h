@@ -745,6 +745,10 @@ void call_pages() {
     if (has("HA"))       { config.HA = (val("HA") == "1" || val("HA") == "true"); config.saveConfiguration(); }
     if (has("JEEDOM"))   { config.JEEDOM = (val("JEEDOM") == "1" || val("JEEDOM") == "true"); config.saveConfiguration(); }
     if (has("DOMOTICZ")) { config.DOMOTICZ = (val("DOMOTICZ") == "1" || val("DOMOTICZ") == "true"); config.saveConfiguration(); }
+    if (has("hostname") || has("port") || has("mqttuser") || has("mqttpassword") || has("MQTT") || (has("servermode") && val("servermode") == "MQTT")) {
+      client.disconnect();
+      client.setServer(config.hostname, config.port);
+    }
 
     request->send(200, "application/json", getconfig().c_str());
   });
@@ -821,6 +825,7 @@ String getState() {
 
   doc["minuteur"] = programme.run;
   doc["onoff"] = config.dimmer_on_off;
+  doc["charge"] = config.charge;
   doc["alerte"] = logging.alerte_web; //affiche maintenant l'alerte et plus 0 ou 1 pour les alertes
   if (programme_marche_forcee.run) {
     doc["boost"] = 1;

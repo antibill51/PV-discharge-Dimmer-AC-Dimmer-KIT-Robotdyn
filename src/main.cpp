@@ -873,7 +873,7 @@ void loop() {
   else {
     // minuteur à l'arret
     static unsigned long last_cible_update = 0;
-    if (last_cible_update == 0 || millis() - last_cible_update >= 60000UL) {
+    if (sysvar.dallas_valid && (last_cible_update == 0 || millis() - last_cible_update >= 60000UL)) {
       last_cible_update = millis();
       if (programme.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge)) {
         char buf[96];
