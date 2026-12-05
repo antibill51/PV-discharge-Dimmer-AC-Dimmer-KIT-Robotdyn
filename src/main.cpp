@@ -775,6 +775,24 @@ void loop() {
   if (!mqttConnected && !AP && mqtt_config.mqtt) {
     connect_and_subscribe();
   }
+
+  static unsigned long last_wh_ms = millis();
+  static float WHrouted = 0.0f;
+  static float WHforced = 0.0f;
+  unsigned long now_wh = millis();
+  if (now_wh - last_wh_ms >= 5000) {
+    float dt_ms = (float)(now_wh - last_wh_ms);
+    last_wh_ms = now_wh;
+    float power_w = abs((float)sysvar.puissance * (float)config.charge / 100.0f);
+    float wh_inc = (dt_ms * power_w) / 3600000.0f;
+    if (programme.run || programme_marche_forcee.run) {
+      WHforced += wh_inc;
+      if (mqttConnected && config.HA) device_dimmer_force_wh.send(String(WHforced).c_str());
+    } else {
+      WHrouted += wh_inc;
+      if (mqttConnected && config.HA) device_dimmer_route_wh.send(String(WHrouted).c_str());
+    }
+  }
   #if defined(ESP8266)
   runner.execute(); // gestion des taches
   #endif
@@ -854,6 +872,28 @@ void loop() {
   }
   else {
     // minuteur à l'arret
+    static unsigned long last_cible_update = 0;
+    if (last_cible_update == 0 || millis() - last_cible_update >= 60000UL) {
+      last_cible_update = millis();
+      if (programme.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge)) {
+        char buf[96];
+        snprintf(buf, sizeof(buf), "Cible dimmer: debut=%s (dur=%dmin, T=%.1f->%dC, V=%dL)",
+                 programme.heure_demarrage, programme.last_duree_min,
+                 (float)sysvar.celsius[sysvar.dallas_maitre], programme.temperature, programme.volume_cumulus);
+        logging.Set_log_init(buf, true);
+        if (config.HA) device_timer_cible.send(programme.heure_demarrage);
+      }
+      if (!programme_relay1.run && programme_relay1.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge)) {
+        char buf[80];
+        snprintf(buf, sizeof(buf), "Cible relay1: debut=%s (dur=%dmin)", programme_relay1.heure_demarrage, programme_relay1.last_duree_min);
+        logging.Set_log_init(buf, true);
+      }
+      if (!programme_relay2.run && programme_relay2.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge)) {
+        char buf[80];
+        snprintf(buf, sizeof(buf), "Cible relay2: debut=%s (dur=%dmin)", programme_relay2.heure_demarrage, programme_relay2.last_duree_min);
+        logging.Set_log_init(buf, true);
+      }
+    }
     if (programme.start_progr() ||  programme_marche_forcee.start_progr()) {
       // definition de la puissance à appliquer
       if ( programme.puissance > config.maxpow ) {     sysvar.puissance=config.maxpow; }

@@ -385,6 +385,14 @@ const App = {
                 <label>${this.t('form.charge3')}</label>
                 <input type="number" class="form-control" id="charge3" min="0" max="10000" step="1">
               </div>
+              <div class="form-group">
+                <label>Alternance SSR1 / SSR2</label>
+                <select class="form-control" id="alternate_ssr">
+                  <option value="0">Désactivé</option>
+                  <option value="1">Quotidien</option>
+                  <option value="2">Hebdomadaire</option>
+                </select>
+              </div>
             </div>
           </div>
         </div>
@@ -431,7 +439,7 @@ const App = {
               </div>
               <div class="form-group">
                 <label>${this.t('form.start_state')}</label>
-                <select class="form-control" id="dimmer_on_off">
+                <select class="form-control" id="dimmer_on_off_start">
                   <option value="1">${this.t('form.opt_on')}</option>
                   <option value="0">${this.t('form.opt_off')}</option>
                 </select>
@@ -463,14 +471,15 @@ const App = {
         const el = document.getElementById(key);
         if (el) {
           if (el.type === 'checkbox') el.checked = config[key];
+          else if (typeof config[key] === 'boolean') el.value = config[key] ? '1' : '0';
           else el.value = config[key];
         }
       }
 
       // ON/OFF button
       const onoffBtn = document.getElementById('btn-onoff');
-      onoffBtn.textContent = this.t('dash.dimmer_status', { state: state.onoff ? this.t('state.on') : this.t('state.off') });
-      onoffBtn.className = 'btn btn-sm ' + (state.onoff ? 'btn-success' : 'btn-danger');
+      onoffBtn.textContent = this.t('dash.dimmer_status', { state: config.dimmer_on_off ? this.t('state.on') : this.t('state.off') });
+      onoffBtn.className = 'btn btn-sm ' + (config.dimmer_on_off ? 'btn-success' : 'btn-danger');
 
       // Dallas info from state
       this.updateConfigDallas(state);
@@ -504,8 +513,8 @@ const App = {
     const form = document.getElementById('configForm');
     if (form && !form.checkValidity()) { form.reportValidity(); return; }
     const fields = ['maxtemp', 'mintemp', 'startingpow', 'minpow', 'maxpow', 'child',
-      'SubscribePV', 'SubscribeTEMP', 'charge1', 'charge2', 'charge3',
-      'DALLAS', 'dimmername', 'trigger'];
+      'SubscribePV', 'SubscribeTEMP', 'charge1', 'charge2', 'charge3', 'alternate_ssr',
+      'DALLAS', 'dimmername', 'trigger', 'dimmer_on_off_start'];
     const params = new URLSearchParams();
     fields.forEach(f => {
       const el = document.getElementById(f);
@@ -569,10 +578,6 @@ const App = {
                 <label>${this.t('form.port')}</label>
                 <input type="number" class="form-control" id="port" placeholder="1883" min="1" max="65535" step="1">
               </div>
-              <div class="form-group">
-                <label>${this.t('form.topic_domoticz')}</label>
-                <input type="text" class="form-control" id="topic">
-              </div>
             </div>
             <div class="form-row">
               <div class="form-group">
@@ -587,9 +592,30 @@ const App = {
           </div>
         </div>
         <div class="card" style="margin-bottom:1rem">
+          <div class="card-header">${this.t('card.protocols')}</div>
+          <div class="card-body">
+            <div class="form-check">
+              <input type="checkbox" id="HA" onchange="App.sendServermode('HA')">
+              <label for="HA">${this.t('card.home_assistant')}</label>
+            </div>
+            <div class="form-check">
+              <input type="checkbox" id="JEEDOM" onchange="App.sendServermode('JEEDOM')">
+              <label for="JEEDOM">Jeedom</label>
+            </div>
+            <div class="form-check">
+              <input type="checkbox" id="DOMOTICZ" onchange="App.sendServermode('DOMOTICZ'); App.toggleDomoticzCard()">
+              <label for="DOMOTICZ">Domoticz</label>
+            </div>
+          </div>
+        </div>
+        <div class="card" id="domoticz-card" style="margin-bottom:1rem;display:none">
           <div class="card-header">${this.t('card.domoticz_idx')}</div>
           <div class="card-body">
             <div class="form-row">
+              <div class="form-group">
+                <label>${this.t('form.topic_domoticz')}</label>
+                <input type="text" class="form-control" id="topic">
+              </div>
               <div class="form-group">
                 <label>${this.t('form.idx_temp_label')}</label>
                 <input type="number" class="form-control" id="idxtemp" min="0" max="65535" step="1">
@@ -618,6 +644,7 @@ const App = {
           else el.value = data[key];
         }
       }
+      this.toggleDomoticzCard();
     } catch (e) {
       console.error('MQTT config load error:', e);
       this.showStatus('mqtt-status', this.t('status.error_with', { msg: e.message }), true);
@@ -655,6 +682,12 @@ const App = {
     }
   },
 
+  toggleDomoticzCard() {
+    const cb = document.getElementById('DOMOTICZ');
+    const card = document.getElementById('domoticz-card');
+    if (cb && card) card.style.display = cb.checked ? '' : 'none';
+  },
+
   async sendServermode(mode) {
     try {
       const res = await fetch('/get?servermode=' + encodeURIComponent(mode));
@@ -687,7 +720,25 @@ const App = {
           ${tabs.map((t, i) => `
             <div class="tab-panel ${i === 0 ? 'active' : ''}" id="tab-${t}">
               <form id="form-${t}">
-                <div class="form-row">
+                <div class="form-row" style="margin-bottom:.5rem;align-items:center">
+                  <div class="form-group">
+                    <div class="checkbox-group">
+                      <input type="checkbox" id="mode_cible_${t}">
+                      <label for="mode_cible_${t}">Mode heure cible (calcul auto)</label>
+                    </div>
+                  </div>
+                </div>
+                <div class="form-row" id="cible_fields_${t}" style="display:none">
+                  <div class="form-group">
+                    <label>Heure cible (HH:MM)</label>
+                    <input type="text" class="form-control" id="heure_cible_${t}" placeholder="07:00">
+                  </div>
+                  <div class="form-group">
+                    <label>Volume cumulus (L)</label>
+                    <input type="number" class="form-control" id="volume_cumulus_${t}" min="10" max="2000" step="10">
+                  </div>
+                </div>
+                <div class="form-row" id="classic_fields_${t}">
                   <div class="form-group">
                     <label>${this.t('form.heure_demarrage')}</label>
                     <input type="text" class="form-control" id="heure_demarrage_${t}" placeholder="HH:MM">
@@ -696,6 +747,8 @@ const App = {
                     <label>${this.t('form.heure_arret')}</label>
                     <input type="text" class="form-control" id="heure_arret_${t}" placeholder="HH:MM">
                   </div>
+                </div>
+                <div class="form-row">
                   <div class="form-group">
                     <label>${this.t('form.temperature_consigne')}</label>
                     <input type="number" class="form-control" id="temperature_${t}" min="0" max="100" step="1">
@@ -724,17 +777,32 @@ const App = {
       });
     });
 
+    const toggleCible = (t) => {
+      const cb = document.getElementById('mode_cible_' + t);
+      const checked = cb ? cb.checked : false;
+      const cf = document.getElementById('cible_fields_' + t);
+      const clf = document.getElementById('classic_fields_' + t);
+      if (cf) cf.style.display = checked ? '' : 'none';
+      if (clf) clf.style.display = checked ? 'none' : '';
+    };
+
     // Load data
     for (const t of tabs) {
       try {
         const res = await fetch('/getminuteur?' + t);
         const data = await res.json();
-        const fields = ['heure_demarrage', 'heure_arret', 'temperature'];
+        const fields = ['heure_demarrage', 'heure_arret', 'temperature', 'volume_cumulus', 'heure_cible'];
         if (t === 'dimmer') fields.push('puissance');
         fields.forEach(f => {
           const el = document.getElementById(f + '_' + t);
           if (el && data[f] !== undefined) el.value = data[f];
         });
+        const cb = document.getElementById('mode_cible_' + t);
+        if (cb) {
+          cb.checked = !!data.mode_cible;
+          cb.addEventListener('change', () => toggleCible(t));
+        }
+        toggleCible(t);
       } catch (e) {
         console.error('Minuteur load error:', e);
       }
@@ -750,8 +818,14 @@ const App = {
         params.set('heure_arret', document.getElementById('heure_arret_' + t).value);
         params.set('temperature', document.getElementById('temperature_' + t).value);
         if (t === 'dimmer') params.set('puissance', document.getElementById('puissance_' + t).value);
+        params.set('mode_cible', document.getElementById('mode_cible_' + t).checked ? '1' : '0');
+        params.set('volume_cumulus', document.getElementById('volume_cumulus_' + t).value);
+        params.set('heure_cible', document.getElementById('heure_cible_' + t).value);
         try {
-          await fetch('/setminuteur?' + t + '&' + params.toString());
+          const res = await fetch('/setminuteur?' + t + '&' + params.toString());
+          const updated = await res.json();
+          if (updated.heure_demarrage) document.getElementById('heure_demarrage_' + t).value = updated.heure_demarrage;
+          if (updated.heure_arret) document.getElementById('heure_arret_' + t).value = updated.heure_arret;
           this.showStatus('minuteur-status', this.t('status.applied_target', { target: labels[t] }));
         } catch (err) {
           this.showStatus('minuteur-status', this.t('status.error'), true);
@@ -976,7 +1050,7 @@ const App = {
 
   async applyRestoreData(data, log) {
     const toBool = v => v === true || v === 'true' || v === 1 || v === '1' || v === 'on';
-    const mqttToggles = ['MQTT'];
+    const mqttToggles = ['MQTT', 'HA', 'JEEDOM', 'DOMOTICZ'];
     const mqttRemap = { server: 'hostname', topic: 'Publish', user: 'mqttuser', password: 'mqttpassword' };
 
     let currentMqtt = {};

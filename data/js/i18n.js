@@ -126,6 +126,7 @@ const I18n = {
       // Section / card titles
       'card.connection_mqtt': 'Connexion MQTT',
       'card.domoticz_idx': 'Domoticz IDX',
+      'card.protocols': 'Protocoles de transmission',
       'card.home_assistant': 'Home Assistant',
       'card.shelly': 'Shelly',
       'card.pilote_mqtt': 'Pilote MQTT',
@@ -398,6 +399,7 @@ const I18n = {
 
       'card.connection_mqtt': 'MQTT Connection',
       'card.domoticz_idx': 'Domoticz IDX',
+      'card.protocols': 'Transmission Protocols',
       'card.home_assistant': 'Home Assistant',
       'card.shelly': 'Shelly',
       'card.pilote_mqtt': 'MQTT Drive',

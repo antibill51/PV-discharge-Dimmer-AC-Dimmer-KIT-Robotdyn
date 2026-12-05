@@ -126,7 +126,12 @@ private: String HA_sensor_type() {
           )";
     }
     else if (entity_type == "number") {
+      String unit_str = "";
+      if (unit_of_meas.length() > 0) {
+        unit_str = "\"unit_of_meas\": \"" + unit_of_meas + "\",";
+      }
       info = dev_cla_str +
+             unit_str +
              "\"val_tpl\": \"{{ value_json."+ object_id +" }}\","
              "\"cmd_t\": \""+ topic_Xlyric + "command/" +  entity_type + "/" + object_id + "\","
              "\"cmd_tpl\": \"{ \\\""+object_id+"\\\" : {{ value }} } \","
@@ -295,6 +300,8 @@ HA device_dimmer_send_power;
 
 /// création select
 HA device_dimmer_child_mode;
+HA device_dimmer_alternate_ssr;
+HA device_dimmer_start_ssr;
 
 /// création binary_sensor
 HA device_dimmer_alarm_temp;
@@ -304,6 +311,8 @@ HA device_dimmer_alarm_temp_clear;
 // creation remonté de puissance
 HA device_dimmer_power;
 HA device_dimmer_total_power;
+HA device_dimmer_route_wh;
+HA device_dimmer_force_wh;
 
 // création du boost
 HA device_dimmer_boost;
@@ -315,6 +324,7 @@ HA device_dimmer_charge3;
 HA device_timer_temp_dimmer;
 HA device_timer_temp_relay1;
 HA device_timer_temp_relay2;
+HA device_timer_cible;
 
 void devices_init(){
   /// création des sensors
@@ -337,6 +347,24 @@ void devices_init(){
   device_dimmer_power.Set_icon("mdi:home-lightning-bolt-outline");
   device_dimmer_power.Set_entity_type("sensor");
   device_dimmer_power.Set_retain_flag(true);
+
+  device_dimmer_route_wh.Set_name("Compteur routage");
+  device_dimmer_route_wh.Set_object_id("route_Wh");
+  device_dimmer_route_wh.Set_unit_of_meas("Wh");
+  device_dimmer_route_wh.Set_stat_cla("total_increasing");
+  device_dimmer_route_wh.Set_dev_cla("energy");
+  device_dimmer_route_wh.Set_icon("mdi:solar-power");
+  device_dimmer_route_wh.Set_entity_type("sensor");
+  device_dimmer_route_wh.Set_retain_flag(true);
+
+  device_dimmer_force_wh.Set_name("Compteur forcé");
+  device_dimmer_force_wh.Set_object_id("force_Wh");
+  device_dimmer_force_wh.Set_unit_of_meas("Wh");
+  device_dimmer_force_wh.Set_stat_cla("total_increasing");
+  device_dimmer_force_wh.Set_dev_cla("energy");
+  device_dimmer_force_wh.Set_icon("mdi:lightning-bolt");
+  device_dimmer_force_wh.Set_entity_type("sensor");
+  device_dimmer_force_wh.Set_retain_flag(true);
 
   device_dimmer_total_power.Set_name("Watt total");
   device_dimmer_total_power.Set_object_id("watt_total");
@@ -439,6 +467,20 @@ void devices_init(){
   device_dimmer_child_mode.Set_entity_option(R"( "off","delester","equal" )");
   device_dimmer_child_mode.Set_retain_flag(true);
 
+  device_dimmer_alternate_ssr.Set_name("Alternance SSR");
+  device_dimmer_alternate_ssr.Set_object_id("alternate_ssr");
+  device_dimmer_alternate_ssr.Set_entity_type("select");
+  device_dimmer_alternate_ssr.Set_entity_category("config");
+  device_dimmer_alternate_ssr.Set_entity_option(R"( "off","quotidien","hebdomadaire" )");
+  device_dimmer_alternate_ssr.Set_retain_flag(true);
+
+  device_dimmer_start_ssr.Set_name("SSR de démarrage");
+  device_dimmer_start_ssr.Set_object_id("start_ssr");
+  device_dimmer_start_ssr.Set_entity_type("sensor");
+  device_dimmer_start_ssr.Set_entity_category("diagnostic");
+  device_dimmer_start_ssr.Set_stat_cla("measurement");
+  device_dimmer_start_ssr.Set_retain_flag(true);
+
   // création des binary_sensor
   device_dimmer_alarm_temp.Set_name("Surchauffe");
   device_dimmer_alarm_temp.Set_object_id("alarm_temp");
@@ -486,6 +528,7 @@ void devices_init(){
   device_boost_duration.Set_entity_valuemax("240");
   device_boost_duration.Set_entity_valuestep("5");
   device_boost_duration.Set_unit_of_meas("min");
+  device_boost_duration.Set_dev_cla("duration");
   device_boost_duration.Set_retain_flag(true);
 
   device_dimmer_charge1.Set_name("Charge 1");
@@ -565,6 +608,11 @@ void devices_init(){
   device_timer_temp_relay2.Set_dev_cla("temperature");
   device_timer_temp_relay2.Set_retain_flag(true);
 
+  device_timer_cible.Set_name("Heure démarrage cible");
+  device_timer_cible.Set_object_id("timer_heure_cible");
+  device_timer_cible.Set_entity_type("sensor");
+  device_timer_cible.Set_retain_flag(true);
+
 }
 
 void HA_discover(){
@@ -580,6 +628,12 @@ void HA_discover(){
 
     device_dimmer_power.HA_discovery();
     device_dimmer_power.sendInt(sysvar.puissance * config.charge / 100);
+
+    device_dimmer_route_wh.HA_discovery();
+    device_dimmer_route_wh.send("0");
+
+    device_dimmer_force_wh.HA_discovery();
+    device_dimmer_force_wh.send("0");
 
     device_dimmer_total_power.HA_discovery();
     device_dimmer_total_power.sendInt(sysvar.puissance_cumul + (sysvar.puissance * config.charge / 100));
@@ -609,6 +663,7 @@ void HA_discover(){
     device_timer_temp_dimmer.HA_discovery();
     device_timer_temp_relay1.HA_discovery();
     device_timer_temp_relay2.HA_discovery();
+    device_timer_cible.HA_discovery();
 
     device_dimmer_starting_pow.HA_discovery();
     device_dimmer_starting_pow.sendInt(config.startingpow);
@@ -637,6 +692,12 @@ void HA_discover(){
 
     device_dimmer_child_mode.HA_discovery();
     device_dimmer_child_mode.send(config.mode);
+
+    device_dimmer_alternate_ssr.HA_discovery();
+    device_dimmer_alternate_ssr.send(config.alternate_ssr == 1 ? "quotidien" : (config.alternate_ssr == 2 ? "hebdomadaire" : "off"));
+
+    device_dimmer_start_ssr.HA_discovery();
+    device_dimmer_start_ssr.sendInt(config.get_start_ssr());
 
     device_dimmer_save.HA_discovery();
   }

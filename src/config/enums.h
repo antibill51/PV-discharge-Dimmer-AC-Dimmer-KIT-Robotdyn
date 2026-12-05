@@ -121,6 +121,7 @@ public:
   char SubscribeTEMP[100] ="none";    // NOSONAR
   bool restart;
   bool dimmer_on_off = true;
+  bool dimmer_on_off_start = true;
   /// @brief  // Somme des 3 charges déclarées dans la page web
   int charge = 1000;
   /// @brief  // Puissance de la charge 1 déclarée dans la page web
@@ -129,6 +130,7 @@ public:
   int charge2 = 0;
   /// @brief  // Puissance de la charge 3 déclarée dans la page web
   int charge3 = 0;
+  int alternate_ssr = 0; // 0: off, 1: journalier, 2: hebdomadaire
   int dispo = 0;
   bool HA = true;
   bool JEEDOM = true;
@@ -187,6 +189,7 @@ public:
     charge1 = doc["charge1"] | 1000;
     charge2 = doc["charge2"] | 0;
     charge3 = doc["charge3"] | 0;
+    alternate_ssr = doc["alternate_ssr"] | 0;
     trigger = doc["trigger"] | 10;
     mintemp = doc["mintemp"] | 0;
     auth_enabled = doc["auth_enabled"] | false;
@@ -205,7 +208,9 @@ public:
     auto PublishSubscribeTEMP = doc["SubscribeTEMP"].as<String>();
     strlcpy(SubscribeTEMP, PublishSubscribeTEMP.c_str(), sizeof(SubscribeTEMP));
 
-    dimmer_on_off = doc["dimmer_on_off"] | 1;
+    // as<bool>() accepte true/false ET 0/1 ; "| true" renverrait true si la valeur stockée est un int
+    dimmer_on_off = doc["dimmer_on_off"].isNull() ? true : doc["dimmer_on_off"].as<bool>();
+    dimmer_on_off_start = dimmer_on_off; // initialisation de dimmer_on_off_start avec la valeur de dimmer_on_off
     HA = doc["HA"] | true;
     JEEDOM = doc["JEEDOM"] | true;
     DOMOTICZ = doc["DOMOTICZ"] | true;
@@ -261,7 +266,7 @@ public:
     doc["mode"] = mode;
     doc["SubscribePV"] = SubscribePV;
     doc["SubscribeTEMP"] = SubscribeTEMP;
-    doc["dimmer_on_off"] = dimmer_on_off;
+    doc["dimmer_on_off"] = dimmer_on_off_start;
     doc["charge"] = charge;
     doc["HA"] = HA;
     doc["JEEDOM"] = JEEDOM;
@@ -272,6 +277,7 @@ public:
     doc["charge1"] = charge1;
     doc["charge2"] = charge2;
     doc["charge3"] = charge3;
+    doc["alternate_ssr"] = alternate_ssr;
     doc["trigger"] = trigger;
     doc["mintemp"] = mintemp;
     doc["auth_enabled"] = auth_enabled;
@@ -289,6 +295,24 @@ public:
 
   void calcul_charge() {
     charge = charge1 + charge2 + charge3;
+  }
+
+  int get_start_ssr() {
+    int active[3];
+    int n = 0;
+    if (charge1 > 0) active[n++] = 1;
+    if (charge2 > 0) active[n++] = 2;
+    if (charge3 > 0) active[n++] = 3;
+    if (n == 0) return 0;
+    int offset = 0;
+    if (n > 1 && alternate_ssr > 0) {
+      time_t now = time(nullptr);
+      if (now > 1700000000L) {
+        long period = (alternate_ssr == 1) ? (now / 86400L) : ((now + 3L * 86400L) / 604800L);
+        offset = period % n;
+      }
+    }
+    return active[offset];
   }
 
 };  // fin de la structure Config

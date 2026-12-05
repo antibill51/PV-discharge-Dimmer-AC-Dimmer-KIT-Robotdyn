@@ -37,6 +37,11 @@ public:
   int seuil_temperature;
   int puissance=100;
   int duree=120;
+  bool mode_cible = false;
+  int volume_cumulus = 200;
+  char heure_cible[6] = "07:00";  // NOSONAR
+  char last_heure_cible_log[6] = "";  // NOSONAR
+  int last_duree_min = 0;
 
 private:
   bool security = false;
@@ -67,6 +72,9 @@ public: void saveProgramme() {
     doc["seuil_temperature"] = seuil_temperature;
     doc["puissance"] = puissance;
     doc["duree"] = duree;
+    doc["mode_cible"] = mode_cible;
+    doc["volume_cumulus"] = volume_cumulus;
+    doc["heure_cible"] = heure_cible;
 
     // Open file for writing
     File configFile = LittleFS.open(c_file, "w");
@@ -115,9 +123,45 @@ public: bool loadProgramme() {
     seuil_temperature = doc["seuil_temperature"] | 0;  // defaut à 0 °
     puissance = doc["puissance"] | 100;                // defaut à 100 %
     duree = doc["duree"] | 120;                        // defaut à 120 min
+    mode_cible = doc["mode_cible"] | false;
+    volume_cumulus = doc["volume_cumulus"] | 200;
+    strlcpy(heure_cible, doc["heure_cible"] | "07:00", sizeof(heure_cible));
 
     configFile.close();
     return true;
+  }
+
+  /// Calcule heure_demarrage et heure_arret à partir de heure_cible, volume_cumulus, temperature cible et T_actuelle
+  /// Retourne true si heure_demarrage a changé
+  bool update_heure_cible(float temp_actuelle, int charge_w) {
+    if (!mode_cible || check_data(heure_cible)) return false;
+    int hc = 0, mc = 0;
+    if (sscanf(heure_cible, "%d:%d", &hc, &mc) != 2) return false;
+    snprintf(heure_arret, sizeof(heure_arret), "%02d:%02d", hc, mc);
+
+    if (temp_actuelle <= -50.0f || charge_w <= 0 || volume_cumulus <= 0) return false;
+    float delta_t = (float)temperature - temp_actuelle;
+    if (delta_t <= 0.0f) {
+      last_duree_min = 0;
+      strlcpy(heure_demarrage, heure_arret, sizeof(heure_demarrage));
+    } else {
+      float p_eff = (float)charge_w * ((puissance > 0) ? (float)puissance / 100.0f : 1.0f);
+      float e_wh = (float)volume_cumulus * 1.163f * delta_t;
+      int duree_min = (int)ceilf((e_wh / p_eff) * 60.0f);
+      if (duree_min < 1) duree_min = 1;
+      if (duree_min > 720) duree_min = 720;
+      last_duree_min = duree_min;
+
+      int total_cible = hc * 60 + mc;
+      int total_debut = (total_cible - duree_min + 1440) % 1440;
+      snprintf(heure_demarrage, sizeof(heure_demarrage), "%02d:%02d", total_debut / 60, total_debut % 60);
+    }
+
+    if (strcmp(heure_demarrage, last_heure_cible_log) != 0) {
+      strlcpy(last_heure_cible_log, heure_demarrage, sizeof(last_heure_cible_log));
+      return true;
+    }
+    return false;
   }
 
   void commande_run(){

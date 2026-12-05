@@ -26,6 +26,8 @@ extern HTTPClient http;
 extern WiFiClient domotic_client;
 extern bool mqttConnected;
 extern HA device_dimmer_child_mode;
+extern HA device_dimmer_alternate_ssr;
+extern HA device_dimmer_start_ssr;
 
 extern HA device_dimmer;
 extern HA device_dimmer_maxtemp;
@@ -276,6 +278,20 @@ void callback(char* topic, byte* payload, unsigned int length) {
 
       }
     }
+    if (doc2["alternate_ssr"].is<String>()) {
+      String alt = doc2["alternate_ssr"];
+      int new_alt = (alt == "quotidien" || alt == "1") ? 1 : ((alt == "hebdomadaire" || alt == "2") ? 2 : 0);
+      if (config.alternate_ssr != new_alt) {
+        config.alternate_ssr = new_alt;
+        config.saveConfiguration();
+        device_dimmer_alternate_ssr.send(config.alternate_ssr == 1 ? "quotidien" : (config.alternate_ssr == 2 ? "hebdomadaire" : "off"));
+      device_dimmer_start_ssr.sendInt(config.get_start_ssr());
+        device_dimmer_start_ssr.sendInt(config.get_start_ssr());
+        logging.Set_log_init("MQTT alternate_ssr at ");
+        logging.Set_log_init(alt.c_str());
+        logging.Set_log_init("\r\n");
+      }
+    }
   }
   if (strcmp( topic, command_save.c_str() ) == 0) {
     strlcpy(config.hostname, doc2["hostname"], sizeof(config.hostname));
@@ -322,6 +338,8 @@ void callback(char* topic, byte* payload, unsigned int length) {
       device_dimmer_charge1.sendInt(config.charge1);
       device_dimmer_charge2.sendInt(config.charge2);
       device_dimmer_charge3.sendInt(config.charge3);
+      device_dimmer_alternate_ssr.send(config.alternate_ssr == 1 ? "quotidien" : (config.alternate_ssr == 2 ? "hebdomadaire" : "off"));
+      device_dimmer_start_ssr.sendInt(config.get_start_ssr());
       if (strcmp(String(config.PVROUTER).c_str(), "http") == 0) {
         device_dimmer_child_mode.send(config.mode);
       }

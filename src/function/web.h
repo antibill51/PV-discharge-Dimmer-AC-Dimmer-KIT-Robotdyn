@@ -117,6 +117,7 @@ void call_pages() {
     {"/js/app.js", "/js/app.js"},
     {"/css/style.css", "/css/style.css"},
     {"/icons.svg", "/icons.svg"},
+    {"/favicon.ico", "/favicon.ico"},
     {"/js/i18n.js" , "/js/i18n.js"}
 
   };
@@ -396,9 +397,20 @@ void call_pages() {
       if (request->hasParam("puissance")) {
         programme.puissance = request->getParam("puissance")->value().toInt();
       }
+      if (request->hasParam("mode_cible")) {
+        String mc = request->getParam("mode_cible")->value();
+        programme.mode_cible = (mc == "1" || mc == "true" || mc == "on");
+      }
+      if (request->hasParam("volume_cumulus")) {
+        programme.volume_cumulus = request->getParam("volume_cumulus")->value().toInt();
+      }
+      if (request->hasParam("heure_cible")) {
+        request->getParam("heure_cible")->value().toCharArray(programme.heure_cible, 6);
+      }
       if (request->hasParam("temperature")) {
         programme.temperature = request->getParam(
           "temperature")->value().toInt();
+        programme.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge);
         programme.saveProgramme();
       }
       request->send(200, "application/json",  getMinuteur(programme));
@@ -415,8 +427,18 @@ void call_pages() {
       if (request->hasParam("temperature")) {
         programme_relay1.temperature = request->getParam(
           "temperature")->value().toInt();
-        programme_relay1.saveProgramme();
       }
+      if (request->hasParam("mode_cible")) {
+        programme_relay1.mode_cible = (request->getParam("mode_cible")->value() == "1" || request->getParam("mode_cible")->value() == "true");
+      }
+      if (request->hasParam("volume_cumulus")) {
+        programme_relay1.volume_cumulus = request->getParam("volume_cumulus")->value().toInt();
+      }
+      if (request->hasParam("heure_cible")) {
+        request->getParam("heure_cible")->value().toCharArray(programme_relay1.heure_cible, 6);
+      }
+      programme_relay1.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge);
+      programme_relay1.saveProgramme();
       request->send(200, "application/json", getMinuteur(programme_relay1));
     }
     if (request->hasParam("relay2")) {
@@ -430,8 +452,19 @@ void call_pages() {
       }
       if (request->hasParam("temperature")) {
         programme_relay2.temperature = request->getParam(
-          "temperature")->value().toInt();  programme_relay2.saveProgramme();
+          "temperature")->value().toInt();
       }
+      if (request->hasParam("mode_cible")) {
+        programme_relay2.mode_cible = (request->getParam("mode_cible")->value() == "1" || request->getParam("mode_cible")->value() == "true");
+      }
+      if (request->hasParam("volume_cumulus")) {
+        programme_relay2.volume_cumulus = request->getParam("volume_cumulus")->value().toInt();
+      }
+      if (request->hasParam("heure_cible")) {
+        request->getParam("heure_cible")->value().toCharArray(programme_relay2.heure_cible, 6);
+      }
+      programme_relay2.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge);
+      programme_relay2.saveProgramme();
       request->send(200, "application/json",  getMinuteur(programme_relay2));
     }
     else { request->send(200, "application/json",  getMinuteur()); }
@@ -585,6 +618,12 @@ void call_pages() {
       config.charge3 = val("charge3").toInt();
       config.charge = config.charge1 + config.charge2 + config.charge3;
     }
+    if (has("alternate_ssr")) {
+      String v = val("alternate_ssr");
+      if (v == "1" || v == "day" || v == "daily") { config.alternate_ssr = 1; }
+      else if (v == "2" || v == "week" || v == "weekly" || v == "true" || v == "on") { config.alternate_ssr = 2; }
+      else { config.alternate_ssr = 0; }
+    }
     if (has("IDXAlarme")) { config.IDXAlarme = val("IDXAlarme").toInt(); }
     if (has("IDX")) { config.IDX = val("IDX").toInt(); }
     if (has("startingpow")) {
@@ -625,6 +664,10 @@ void call_pages() {
     if (has("dimmer_on_off")) {
       config.dimmer_on_off = val("dimmer_on_off").toInt();
       if (!AP && mqtt_config.mqtt) { device_dimmer_on_off.sendInt(config.dimmer_on_off);}
+    }
+    if (has("dimmer_on_off_start")) {
+      // état au démarrage uniquement : ne touche pas à l'état courant ni au MQTT
+      config.dimmer_on_off_start = val("dimmer_on_off_start").toInt();
     }
     if (has("mqttuser")) { val("mqttuser").toCharArray(mqtt_config.username,50); }
     if (has("mqttpassword")) {
@@ -836,12 +879,14 @@ String getconfig() {
   doc["SubscribePV"] = config.SubscribePV;
   doc["SubscribeTEMP"] = config.SubscribeTEMP;
   doc["dimmer_on_off"] = config.dimmer_on_off;
+  doc["dimmer_on_off_start"] = config.dimmer_on_off_start;
   doc["charge"] = config.charge;
   doc["DALLAS"] = config.DALLAS;
   doc["dimmername"] = config.say_my_name;
   doc["charge1"] = config.charge1;
   doc["charge2"] = config.charge2;
   doc["charge3"] = config.charge3;
+  doc["alternate_ssr"] = config.alternate_ssr;
   doc["trigger"] = config.trigger;
 
   serializeJson(doc, configweb);
@@ -872,6 +917,9 @@ String getMinuteur(const Programme& minuteur ) {
   doc["seuil_stop"] = minuteur.seuil_stop;
   doc["seuil_temp"] = minuteur.seuil_temperature;
   doc["puissance"] = minuteur.puissance;
+  doc["mode_cible"] = minuteur.mode_cible;
+  doc["volume_cumulus"] = minuteur.volume_cumulus;
+  doc["heure_cible"] = minuteur.heure_cible;
   String retour;
   serializeJson(doc, retour);
   return retour;

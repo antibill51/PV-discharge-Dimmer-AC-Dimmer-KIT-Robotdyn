@@ -58,33 +58,42 @@ public: float power;
     if ( int(is_set_power) >= 0 ) { tmp_pwr_watt = is_set_power * config.charge / 100; }
 
 
-    int dimmer1_pwr = 0;
-    int dimmer2_pwr = 0;
-    int dimmer3_pwr = 0;
+    int dimmer_pwr[3] = {0, 0, 0};
 
-
-    // Calcul de la puissance à envoyer à chaque dimmer
-    if (tmp_pwr_watt <= config.charge1) { // Un seul dimmer à fournir
-      if ( tmp_pwr_watt > 0 ) { dimmer1_pwr = tmp_pwr_watt * 100 / config.charge1; }
-      else { dimmer1_pwr = 0; }
-      dimmer2_pwr = 0;
-      dimmer3_pwr = 0;
+    // Liste des SSR actifs (charge > 0) et rotation circulaire si alternance activée
+    int active[3];
+    int n = 0;
+    int charges[3] = {config.charge1, config.charge2, config.charge3};
+    for (int i = 0; i < 3; i++) {
+      if (charges[i] > 0) { active[n++] = i; }
     }
 
-    else if (tmp_pwr_watt <= (config.charge1+config.charge2)) { // 2 dimmers à fournir
-      // Permet d'avoir le dimmer1 configuré à 0 dans l'interface web
-      if (config.charge1 != 0) { dimmer1_pwr = 100; }
-      // Permet d'avoir le dimmer2 configuré à 0 dans l'interface web
-      if (config.charge2 != 0) { dimmer2_pwr = (tmp_pwr_watt - config.charge1 ) * 100 / config.charge2;}
-      dimmer3_pwr = 0;
+    int offset = 0;
+    if (n > 1 && config.alternate_ssr > 0) {
+      time_t now = time(nullptr);
+      if (now > 1700000000L) {
+        long period = (config.alternate_ssr == 1) ? (now / 86400L) : ((now + 3L * 86400L) / 604800L);
+        offset = period % n;
+      }
     }
-    else { // Les 3 dimmers à fournir
-      if (config.charge1 != 0) { dimmer1_pwr = 100; } // Permet d'avoir le dimmer1 configuré à 0 dans l'interface web
-      if (config.charge2 != 0) { dimmer2_pwr = 100; } // Permet d'avoir le dimmer2 configuré à 0 dans l'interface web
-      if (config.charge3 !=
-          0) { dimmer3_pwr = (tmp_pwr_watt - (config.charge1 + config.charge2) ) * 100 / config.charge3;
-      } else { dimmer3_pwr = 0;}
+
+    // Répartition de la puissance selon l'ordre tournant
+    float remaining = tmp_pwr_watt;
+    for (int k = 0; k < n && remaining > 0; k++) {
+      int idx = active[(k + offset) % n];
+      int c = charges[idx];
+      if (remaining <= c) {
+        dimmer_pwr[idx] = (remaining * 100.0f) / c;
+        remaining = 0;
+      } else {
+        dimmer_pwr[idx] = 100;
+        remaining -= c;
+      }
     }
+
+    int dimmer1_pwr = dimmer_pwr[0];
+    int dimmer2_pwr = dimmer_pwr[1];
+    int dimmer3_pwr = dimmer_pwr[2];
 
     Serial.println("power1" + String(dimmer1_pwr));
     // Application de la puissance à chaque dimmer
