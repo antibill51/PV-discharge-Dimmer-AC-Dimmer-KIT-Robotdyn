@@ -16,7 +16,7 @@ const char* stringBool(bool mybool);
 /// @brief déclaration des configurations HA et MQTT
 struct HA
 {
-private: int MQTT_INTERVAL = 60;
+private: static constexpr int MQTT_INTERVAL = 60;
   /* MQTT */
 private: String name="none";
 public: void Set_name(String setter) {
@@ -28,93 +28,92 @@ public: void Set_object_id(String setter) {
     object_id=setter;
   }
 
-private: String dev_cla;
-public: void Set_dev_cla(String setter) {
-    dev_cla=setter;
+private: const char* dev_cla = "";
+public: void Set_dev_cla(const char* setter) {
+    dev_cla = setter;
   }
 
-private: String unit_of_meas;
-public: void Set_unit_of_meas(String setter) {
-    unit_of_meas=setter;
+private: const char* unit_of_meas = "";
+public: void Set_unit_of_meas(const char* setter) {
+    unit_of_meas = setter;
   }
 
-private: String stat_cla;
-public: void Set_stat_cla(String setter) {
-    stat_cla=setter;
+private: const char* stat_cla = "";
+public: void Set_stat_cla(const char* setter) {
+    stat_cla = setter;
   }
 
-private: String entity_category;
-public: void Set_entity_category(String setter) {
-    entity_category=setter;
+private: const char* entity_category = "";
+public: void Set_entity_category(const char* setter) {
+    entity_category = setter;
   }
 
-private: String entity_type="sensor";
-public: void Set_entity_type(String setter) {
-    entity_type=setter;
+private: const char* entity_type = "sensor";
+public: void Set_entity_type(const char* setter) {
+    entity_type = setter;
   }
 
-private: String icon;
-public: void Set_icon(String setter) {
-    icon=R"("ic": ")" + setter + R"(",)";
-  }
-  // {icon="\"ic\": \""+ setter +"\", "; }
-
-private: String min;
-public: void Set_entity_valuemin(String setter) {
-    min=setter;
+private: const char* icon = "";
+public: void Set_icon(const char* setter) {
+    icon = setter;
   }
 
-private: String max;
-public: void Set_entity_valuemax(String setter) {
-    max=setter;
+private: const char* min = "";
+public: void Set_entity_valuemin(const char* setter) {
+    min = setter;
   }
 
-private: String step;
-public: void Set_entity_valuestep(String setter) {
-    step=setter;
+private: const char* max = "";
+public: void Set_entity_valuemax(const char* setter) {
+    max = setter;
   }
 
-private: String entity_option;
-public: void Set_entity_option(String setter) {
-    entity_option=setter;
+private: const char* step = "";
+public: void Set_entity_valuestep(const char* setter) {
+    step = setter;
   }
 
-private: bool retain_flag;
+private: const char* entity_option = "";
+public: void Set_entity_option(const char* setter) {
+    entity_option = setter;
+  }
+
+private: bool retain_flag = false;
 public: void Set_retain_flag(bool setter) {
-    retain_flag=setter;
+    retain_flag = setter;
   }
 
-private: int qos;
+private: int qos = 0;
 public: void Set_entity_qos(int setter) {
-    qos=setter;
+    qos = setter;
   }
 
-private: String retain;
+private: bool retain = false;
 public: void Set_retain(bool setter) {
-    if (setter) {retain="\"ret\":true,"; }
+    retain = setter;
   }
 
-private: String expire_after;
+private: bool expire_after = false;
 public: void Set_expire_after(bool setter) {
-    if (setter) {expire_after=R"("exp_aft": ")" + String(MQTT_INTERVAL) + R"(", )"; }
+    expire_after = setter;
   }
 
 private: String HA_sensor_type() {
     String node_id = get_node_id();
-    String topic = "homeassistant/"+ entity_type +"/"+ node_id +"/";
+    String topic = String("homeassistant/") + entity_type + "/" + node_id + "/";
     String topic_Xlyric = "Xlyric/"+ node_id +"/";
     String info;
     String dev_cla_str = "";
-    if (dev_cla.length() > 0) {
-      dev_cla_str = "\"dev_cla\": \"" + dev_cla + "\",";
+    if (strlen(dev_cla) > 0) {
+      dev_cla_str = String("\"dev_cla\": \"") + dev_cla + "\",";
     }
-    if (entity_type == "sensor") {
+    if (strcmp(entity_type, "sensor") == 0) {
       info = dev_cla_str +
-             "\"unit_of_meas\": \""+unit_of_meas+"\","
-             "\"stat_cla\": \""+stat_cla+"\","
-             "\"value_template\": \"{{ value_json."+ object_id +" }}\",";
+             "\"unit_of_meas\": \"" + unit_of_meas + "\","
+             "\"stat_cla\": \"" + stat_cla + "\","
+             "\"value_template\": \"{{ value_json." + object_id + " }}\",";
     }
-    else if (entity_type == "switch") {
+    else if (strcmp(entity_type, "switch") == 0) {
       info = R"(
           "value_template": "{{ value_json.)" + object_id + R"( }}",
           "payload_on": "{ \")" + object_id + R"(\" : 1 }",
@@ -125,10 +124,10 @@ private: String HA_sensor_type() {
           "command_topic": ")" + topic_Xlyric + R"(command/)" + entity_type + R"(/)" + object_id + R"(",
           )";
     }
-    else if (entity_type == "number") {
+    else if (strcmp(entity_type, "number") == 0) {
       String unit_str = "";
-      if (unit_of_meas.length() > 0) {
-        unit_str = "\"unit_of_meas\": \"" + unit_of_meas + "\",";
+      if (strlen(unit_of_meas) > 0) {
+        unit_str = String("\"unit_of_meas\": \"") + unit_of_meas + "\",";
       }
       info = dev_cla_str +
              unit_str +
@@ -140,31 +139,29 @@ private: String HA_sensor_type() {
              "\"min\": \""+min+"\","
              "\"step\": \""+step+"\",";
     }
-    else if (entity_type == "select") {
+    else if (strcmp(entity_type, "select") == 0) {
       info = "\"val_tpl\": \"{{ value_json."+ object_id +" }}\","
              "\"cmd_t\": \""+ topic_Xlyric + "command/" +  entity_type + "/" + object_id + "\","
              "\"cmd_tpl\": \"{ \\\""+object_id+"\\\" : \\\"{{ value }}\\\" } \","
              "\"entity_category\": \""+ entity_category + "\","
              "\"options\": ["+ entity_option + "],";
     }
-    else if (entity_type == "binary_sensor") {
+    else if (strcmp(entity_type, "binary_sensor") == 0) {
       info = dev_cla_str +
              "\"pl_on\":\"true\","
              "\"pl_off\":\"false\","
              "\"val_tpl\": \"{{ 'true' if (value_json."+ object_id +" | string | lower in ['true', '1']) else 'false' }}\",";
     }
-    else if (entity_type == "button") {
-      info = "\"entity_category\": \""+ entity_category + "\","
+    else if (strcmp(entity_type, "button") == 0) {
+      info = String("\"entity_category\": \"") + entity_category + "\","
              "\"cmd_t\": \""+ topic_Xlyric + "command/" +  entity_type + "/" + object_id + "\","
              "\"pl_prs\": \"{ \\\""+object_id+"\\\" : 1  } \",";
     }
     return info;
   }
 
-// setter mod_mac
-public: void Set_node_mac(String setter) {
-    node_mac=setter;
-  }
+// setter mod_mac (no-op, get_node_mac() est dynamique)
+public: void Set_node_mac(const String&) {}
 
 public:
   String get_node_mac() const {
@@ -181,9 +178,6 @@ public:
     }
     return String("Dimmer-") + get_node_mac();
   }
-
-private: String IPaddress = WiFi.localIP().toString();
-         String node_mac = WiFi.macAddress().substring(12,14)+ WiFi.macAddress().substring(15,17);
 
     String HA_device_declare() {
       String node_id = get_node_id();
@@ -218,7 +212,11 @@ public: void HA_discovery(){
     String node_id = get_node_id();
     String node_mac = get_node_mac();
 
-    String topic = "homeassistant/"+ entity_type +"/"+ node_id +"/";
+    String icon_str = (strlen(icon) > 0) ? (String("\"ic\": \"") + icon + "\",") : "";
+    String retain_str = retain ? "\"ret\":true," : "";
+    String expire_str = expire_after ? (String("\"exp_aft\": \"") + String(MQTT_INTERVAL) + "\", ") : "";
+
+    String topic = String("homeassistant/") + entity_type + "/" + node_id + "/";
     String topic_Xlyric = "Xlyric/"+ node_id +"/";
 
     String device = R"(
@@ -229,9 +227,9 @@ public: void HA_discovery(){
         "stat_t": ")" + topic_Xlyric + "sensors/" + object_id + "/state" + R"(",
         "avty_t": ")" + topic_Xlyric + "status\","
                     + HA_sensor_type()
-                    + icon
-                    + retain
-                    + expire_after
+                    + icon_str
+                    + retain_str
+                    + expire_str
                     + HA_device_declare() +
                     "}";
 
