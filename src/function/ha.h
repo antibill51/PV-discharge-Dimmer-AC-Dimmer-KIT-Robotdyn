@@ -630,10 +630,8 @@ void HA_discover(){
     device_dimmer_power.sendInt(sysvar.puissance * config.charge / 100);
 
     device_dimmer_route_wh.HA_discovery();
-    device_dimmer_route_wh.send("0");
 
     device_dimmer_force_wh.HA_discovery();
-    device_dimmer_force_wh.send("0");
 
     device_dimmer_total_power.HA_discovery();
     device_dimmer_total_power.sendInt(sysvar.puissance_cumul + (sysvar.puissance * config.charge / 100));

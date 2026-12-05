@@ -662,12 +662,14 @@ void call_pages() {
         config.SubscribeTEMP, 100);
     }
     if (has("dimmer_on_off")) {
-      config.dimmer_on_off = val("dimmer_on_off").toInt();
+      String v = val("dimmer_on_off");
+      config.dimmer_on_off = (v == "1" || v == "true");
       if (!AP && mqtt_config.mqtt) { device_dimmer_on_off.sendInt(config.dimmer_on_off);}
     }
     if (has("dimmer_on_off_start")) {
       // état au démarrage uniquement : ne touche pas à l'état courant ni au MQTT
-      config.dimmer_on_off_start = val("dimmer_on_off_start").toInt();
+      String v = val("dimmer_on_off_start");
+      config.dimmer_on_off_start = (v == "1" || v == "true");
     }
     if (has("mqttuser")) { val("mqttuser").toCharArray(mqtt_config.username,50); }
     if (has("mqttpassword")) {
