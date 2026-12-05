@@ -122,6 +122,8 @@ void call_pages() {
 
   };
 
+  DefaultHeaders::Instance().addHeader("Connection", "close");
+
   for (const auto& file : staticFiles) {
    /*if (strstr(file[0], ".html")) {
       server.serveStatic(file[0], LittleFS, file[1]).setTemplateProcessor(processor).setCacheControl("max-age=31536000");
