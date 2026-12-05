@@ -462,8 +462,9 @@ const App = {
 
     // Load config
     try {
-      const [configRes, stateRes] = await Promise.all([fetch('/config'), fetch('/state')]);
+      const configRes = await fetch('/config');
       const config = await configRes.json();
+      const stateRes = await fetch('/state');
       const state = await stateRes.json();
 
       // Populate form
@@ -483,6 +484,10 @@ const App = {
 
       // Dallas info from state
       this.updateConfigDallas(state);
+
+      // Groupes SSR
+      const dallasAddrs = Object.keys(state).filter(k => k.startsWith('addr') && state[k]).map(k => state[k]);
+      this.renderSSRGroups(config.groups || [], dallasAddrs);
     } catch (e) {
       console.error('Config load error:', e);
       this.showStatus('config-status', this.t('status.error_with', { msg: e.message }), true);
@@ -528,6 +533,102 @@ const App = {
     } catch (e) {
       this.showStatus('config-status', this.t('status.error_with', { msg: e.message }), true);
     }
+  },
+
+  renderSSRGroups(groups, dallasAddrs) {
+    const host = document.getElementById('pageContent');
+    if (!host) return;
+    let card = document.getElementById('ssr-groups-card');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'ssr-groups-card';
+      card.className = 'card';
+      card.style.marginTop = '1rem';
+      card.innerHTML = `
+        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+          <span>Groupes SSR (Routage en cascade)</span>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-add-group">+ Ajouter</button>
+        </div>
+        <div class="card-body">
+          <div id="ssr-groups-list"></div>
+          <div style="margin-top:.75rem;display:flex;gap:.5rem;align-items:center">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-save-groups">Enregistrer groupes</button>
+            <span id="groups-status" class="status-msg"></span>
+          </div>
+        </div>`;
+      host.appendChild(card);
+    }
+    this._ssrGroups = (groups.length ? groups : [{ active: true, name: 'Groupe 1', ssr_mask: 1, dallas_addr: '', maxtemp: 60, trigger: 10, charge_w: 0, volume_l: 200, priority: 1 }]).slice(0, 3);
+    this._dallasAddrs = dallasAddrs;
+    const draw = () => {
+      const list = document.getElementById('ssr-groups-list');
+      const usedMask = (idx) => this._ssrGroups.reduce((m, g, i) => i === idx ? m : (m | (g.ssr_mask || 0)), 0);
+      list.innerHTML = this._ssrGroups.map((g, idx) => {
+        const other = usedMask(idx);
+        const ssrBoxes = [1, 2, 4].map((bit, bIdx) => {
+          const checked = (g.ssr_mask & bit) ? 'checked' : '';
+          const disabled = (other & bit) ? 'disabled' : '';
+          return `<label style="margin-right:.75rem"><input type="checkbox" class="grp-ssr" data-idx="${idx}" data-bit="${bit}" ${checked} ${disabled}> SSR ${bIdx + 1}</label>`;
+        }).join('');
+        const dallasOpts = `<option value="">-- Défaut --</option>` + (this._dallasAddrs || []).map(a => `<option value="${a}" ${g.dallas_addr === a ? 'selected' : ''}>${a}</option>`).join('');
+        return `<div class="form-row" style="border:1px solid var(--border);padding:.75rem;border-radius:6px;margin-bottom:.75rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem">
+            <input type="text" class="form-control grp-name" data-idx="${idx}" value="${g.name || 'Groupe ' + (idx + 1)}" style="max-width:200px">
+            ${this._ssrGroups.length > 1 ? `<button type="button" class="btn btn-danger btn-sm grp-del" data-idx="${idx}">Supprimer</button>` : ''}
+          </div>
+          <div style="margin-bottom:.5rem">${ssrBoxes}</div>
+          <div class="grid-3" style="gap:.5rem">
+            <div><label>Sonde Dallas</label><select class="form-control grp-dallas" data-idx="${idx}">${dallasOpts}</select></div>
+            <div><label>Temp max (°C)</label><input type="number" class="form-control grp-maxtemp" data-idx="${idx}" value="${g.maxtemp ?? 60}"></div>
+            <div><label>Trigger (%)</label><input type="number" class="form-control grp-trigger" data-idx="${idx}" value="${g.trigger ?? 10}"></div>
+            <div><label>Volume (L)</label><input type="number" class="form-control grp-vol" data-idx="${idx}" value="${g.volume_l ?? 200}"></div>
+            <div><label>Priorité</label><input type="number" min="1" max="3" class="form-control grp-prio" data-idx="${idx}" value="${g.priority ?? (idx + 1)}"></div>
+          </div>
+        </div>`;
+      }).join('');
+      list.querySelectorAll('.grp-ssr').forEach(cb => cb.onchange = () => {
+        const i = +cb.dataset.idx, bit = +cb.dataset.bit;
+        this._ssrGroups[i].ssr_mask = cb.checked ? (this._ssrGroups[i].ssr_mask | bit) : (this._ssrGroups[i].ssr_mask & ~bit);
+        draw();
+      });
+      list.querySelectorAll('.grp-del').forEach(btn => btn.onclick = () => {
+        this._ssrGroups.splice(+btn.dataset.idx, 1);
+        draw();
+      });
+      const bind = (cls, key, num) => list.querySelectorAll(cls).forEach(el => el.onchange = () => {
+        this._ssrGroups[+el.dataset.idx][key] = num ? (+el.value || 0) : el.value;
+      });
+      bind('.grp-name', 'name', false);
+      bind('.grp-dallas', 'dallas_addr', false);
+      bind('.grp-maxtemp', 'maxtemp', true);
+      bind('.grp-trigger', 'trigger', true);
+      bind('.grp-vol', 'volume_l', true);
+      bind('.grp-prio', 'priority', true);
+    };
+    draw();
+    document.getElementById('btn-add-group').onclick = () => {
+      if (this._ssrGroups.length >= 3) return;
+      this._ssrGroups.push({ active: true, name: 'Groupe ' + (this._ssrGroups.length + 1), ssr_mask: 0, dallas_addr: '', maxtemp: 60, trigger: 10, charge_w: 0, volume_l: 200, priority: this._ssrGroups.length + 1 });
+      draw();
+    };
+    document.getElementById('btn-save-groups').onclick = async () => {
+      try {
+        const c1 = +(document.querySelector('[name="charge1"]')?.value || 0);
+        const c2 = +(document.querySelector('[name="charge2"]')?.value || 0);
+        const c3 = +(document.querySelector('[name="charge3"]')?.value || 0);
+        const payload = this._ssrGroups.map(g => ({
+          ...g,
+          charge_w: ((g.ssr_mask & 1) ? c1 : 0) + ((g.ssr_mask & 2) ? c2 : 0) + ((g.ssr_mask & 4) ? c3 : 0)
+        }));
+        const body = new URLSearchParams();
+        body.set('groups', JSON.stringify(payload));
+        const res = await fetch('/setgroups', { method: 'POST', body });
+        const j = await res.json();
+        this.showStatus('groups-status', j.ok ? this.t('status.saved_flash') : (j.err || 'Erreur'), !j.ok);
+      } catch (e) {
+        this.showStatus('groups-status', e.message, true);
+      }
+    };
   },
 
   async saveFlash() {
@@ -1401,4 +1502,8 @@ const App = {
 };
 
 // Boot
-document.addEventListener('DOMContentLoaded', () => App.init());
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => App.init());
+} else {
+  App.init();
+}

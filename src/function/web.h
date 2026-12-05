@@ -67,6 +67,16 @@ String getmqtt();
 String getconfig();
 String getState();
 String getState_dallas();
+void fillStateJson(JsonDocument& doc);
+void fillStateDallasJson(JsonDocument& doc);
+void fillConfigJson(JsonDocument& doc);
+void fillMqttJson(JsonDocument& doc);
+
+inline void sendJsonDoc(AsyncWebServerRequest *request, const JsonDocument& doc) {
+  AsyncResponseStream *response = request->beginResponseStream("application/json");
+  serializeJson(doc, *response);
+  request->send(response);
+}
 
 String textnofiles();
 //String processor(const String& var);
@@ -225,8 +235,9 @@ void call_pages() {
         if (sysvar.change == 0) {
           sysvar.change=1;
         }
-        String pb=getState().c_str();
-        request->send(200, "application/json", pb.c_str() );
+        JsonDocument doc;
+        fillStateJson(doc);
+        sendJsonDoc(request, doc);
       }
 
       else if (request->hasParam(PARAM_INPUT_2)) {
@@ -235,7 +246,9 @@ void call_pages() {
         snprintf(temp_buffer, sizeof(temp_buffer),  "%s %dW\r\n",HTTP_power_at, config.startingpow);
         logging.Set_log_init(temp_buffer);
         sysvar.change=1;
-        request->send(200, "application/json", getState().c_str());
+        JsonDocument doc;
+        fillStateJson(doc);
+        sendJsonDoc(request, doc);
       }
 
       else  {
@@ -266,23 +279,31 @@ void call_pages() {
 
   server.on("/state", HTTP_ANY, [](AsyncWebServerRequest *request){
     sysvar.lock_mqtt=true;  // on bloque les requetes MQTT
-    request->send(200, "application/json", getState().c_str());
+    JsonDocument doc;
+    fillStateJson(doc);
     sysvar.lock_mqtt=false; // on débloque les requetes MQTT
+    sendJsonDoc(request, doc);
   });
 
   server.on("/state_dallas", HTTP_ANY, [](AsyncWebServerRequest *request){
     sysvar.lock_mqtt=true;  // on bloque les requetes MQTT
-    request->send(200, "application/json", getState_dallas().c_str());
+    JsonDocument doc;
+    fillStateDallasJson(doc);
     sysvar.lock_mqtt=false; // on débloque les requetes MQTT
+    sendJsonDoc(request, doc);
   });
 
   server.on("/config", HTTP_ANY, [](AsyncWebServerRequest *request){
-    request->send(200, "application/json", getconfig().c_str());
+    JsonDocument doc;
+    fillConfigJson(doc);
+    sendJsonDoc(request, doc);
   });
 
   
   server.on("/getmqtt", HTTP_ANY, [] (AsyncWebServerRequest *request) {
-    request->send(200, "application/json",  getmqtt().c_str());
+    JsonDocument doc;
+    fillMqttJson(doc);
+    sendJsonDoc(request, doc);
   });
 
   server.on("/resetwifi", HTTP_ANY, [](AsyncWebServerRequest *request){
@@ -539,6 +560,38 @@ void call_pages() {
     request->send(LittleFS, "/config.json", String(), true);
   });
 
+  server.on("/setgroups", HTTP_POST, [](AsyncWebServerRequest *request) {
+    if (!checkAuth(request)) return;
+    if (!request->hasParam("groups", true)) {
+      request->send(400, "application/json", "{\"ok\":false,\"err\":\"missing groups\"}");
+      return;
+    }
+    JsonDocument doc;
+    DeserializationError err = deserializeJson(doc, request->getParam("groups", true)->value());
+    if (err || !doc.is<JsonArray>()) {
+      request->send(400, "application/json", "{\"ok\":false,\"err\":\"invalid json\"}");
+      return;
+    }
+    JsonArray arr = doc.as<JsonArray>();
+    config.num_groups = 0;
+    for (JsonObject g : arr) {
+      if (config.num_groups >= MAX_SSR_GROUPS) break;
+      SSRGroupConfig &gr = config.groups[config.num_groups];
+      gr.active = g["active"] | true;
+      strlcpy(gr.name, g["name"] | "Groupe", sizeof(gr.name));
+      gr.ssr_mask = g["ssr_mask"] | 0;
+      strlcpy(gr.dallas_addr, g["dallas_addr"] | config.DALLAS, sizeof(gr.dallas_addr));
+      gr.maxtemp = g["maxtemp"] | config.maxtemp;
+      gr.trigger = g["trigger"] | config.trigger;
+      gr.charge_w = g["charge_w"] | 0;
+      gr.volume_l = g["volume_l"] | 200;
+      gr.priority = g["priority"] | (config.num_groups + 1);
+      config.num_groups++;
+    }
+    config.saveConfiguration();
+    request->send(200, "application/json", "{\"ok\":true}");
+  });
+
   server.on("/readmqtt", HTTP_ANY, [](AsyncWebServerRequest *request){
     request->send(200, "text/html", readmqttsave().c_str());
   });
@@ -752,7 +805,9 @@ void call_pages() {
       client.setServer(config.hostname, config.port);
     }
 
-    request->send(200, "application/json", getconfig().c_str());
+    JsonDocument doc;
+    fillConfigJson(doc);
+    sendJsonDoc(request, doc);
   });
 }
 
@@ -761,33 +816,34 @@ void call_pages() {
 /// @brief Pages de traitement
 /// @return
 
-String getState_dallas() {
-  String state;
-  char buffer[5];// NOSONAR
-
-  dtostrf(sysvar.celsius[sysvar.dallas_maitre],2, 1, buffer); // conversion en n.1f
-
-  JsonDocument doc;
+void fillStateDallasJson(JsonDocument& doc) {
+  char buffer[6];
+  dtostrf(sysvar.celsius[sysvar.dallas_maitre], 2, 1, buffer);
   doc["temperature"] = buffer;
 
-  // affichage des température et adresse des sondes dallas
+  char key[12];
   for (int i = 0; i < MAX_DALLAS; i++) {
-    char buffer[5];  // NOSONAR
-    // affichage que si != 0
     if (sysvar.celsius[i] != 0) {
-      dtostrf(sysvar.celsius[i],2, 1, buffer);   // conversion en n.1f
-      doc["dallas"+String(i)] = buffer;
-      doc["addr"+String(i)] = devAddrNames[i];
+      dtostrf(sysvar.celsius[i], 2, 1, buffer);
+      snprintf(key, sizeof(key), "dallas%d", i);
+      doc[key] = buffer;
+      snprintf(key, sizeof(key), "addr%d", i);
+      doc[key] = devAddrNames[i];
     }
   }
-  serializeJson(doc, state);
-  return String(state);
 }
 
-
-String getState() {
+String getState_dallas() {
   String state;
-  char buffer[5];// NOSONAR
+  state.reserve(384);
+  JsonDocument doc;
+  fillStateDallasJson(doc);
+  serializeJson(doc, state);
+  return state;
+}
+
+void fillStateJson(JsonDocument& doc) {
+  char buffer[6];
   #ifdef  SSR
     #ifdef SSR_ZC
   int instant_power= unified_dimmer.get_power();
@@ -800,14 +856,13 @@ String getState() {
 
   dtostrf(sysvar.celsius[sysvar.dallas_maitre],2, 1, buffer); // conversion en n.1f
 
-  JsonDocument doc;
   doc["dimmer"] = int(instant_power);   // on le repasse un int pour éviter un affichage trop grand
   doc["commande"] = int(sysvar.puissance);
   doc["temperature"] = buffer;
   doc["power"] = int(instant_power * config.charge/100);
   doc["Ptotal"]  = sysvar.puissance_cumul + int(instant_power * config.charge/100);
   doc["RSSI"] = WiFi.RSSI();
-  doc["version"] = String(VERSION);
+  doc["version"] = VERSION;
   doc["build_env"] = BUILD_ENV;
   #ifdef RELAY1
   doc["relay1"]   = !digitalRead(RELAY1);
@@ -816,14 +871,6 @@ String getState() {
   doc["relay1"]   = false;
   doc["relay2"]   = false;
 #endif
- 
-// prévision retrait du mode de prepresseur 
-  /* doc["FS_RELEASE"] = FS_RELEASE;
-  doc["VERSION"] = VERSION;
-  doc["RSSI"] = WiFi.RSSI();
-  doc["NAME"] = String(config.say_my_name) + ".local";
-*/ 
-
 
   doc["minuteur"] = programme.run;
   doc["onoff"] = config.dimmer_on_off;
@@ -837,17 +884,26 @@ String getState() {
   }
   doc["boost_max_temp"] = config.maxtemp;
     // affichage des température et adresse des sondes dallas
+  char key[12];
   for (int i = 0; i < MAX_DALLAS; i++) {
-    char buffer[5];  // NOSONAR
     // affichage que si != 0
     if (sysvar.celsius[i] != 0) {
       dtostrf(sysvar.celsius[i],2, 1, buffer);   // conversion en n.1f
-      doc["dallas"+String(i)] = buffer;
-      doc["addr"+String(i)] = devAddrNames[i];
+      snprintf(key, sizeof(key), "dallas%d", i);
+      doc[key] = buffer;
+      snprintf(key, sizeof(key), "addr%d", i);
+      doc[key] = devAddrNames[i];
     }
   }
+}
+
+String getState() {
+  String state;
+  state.reserve(384);
+  JsonDocument doc;
+  fillStateJson(doc);
   serializeJson(doc, state);
-  return String(state);
+  return state;
 }
 
 String textnofiles() {
@@ -876,9 +932,7 @@ String textnofiles() {
 } */
 
 
-String getconfig() {
-  String configweb;
-  JsonDocument doc;
+void fillConfigJson(JsonDocument& doc) {
   doc["maxtemp"] = config.maxtemp;
   doc["mintemp"] = config.mintemp;  
   
@@ -902,8 +956,28 @@ String getconfig() {
   doc["alternate_ssr"] = config.alternate_ssr;
   doc["trigger"] = config.trigger;
 
+  JsonArray garr = doc["groups"].to<JsonArray>();
+  for (uint8_t i = 0; i < config.num_groups && i < MAX_SSR_GROUPS; i++) {
+    JsonObject g = garr.add<JsonObject>();
+    g["active"] = config.groups[i].active;
+    g["name"] = config.groups[i].name;
+    g["ssr_mask"] = config.groups[i].ssr_mask;
+    g["dallas_addr"] = config.groups[i].dallas_addr;
+    g["maxtemp"] = config.groups[i].maxtemp;
+    g["trigger"] = config.groups[i].trigger;
+    g["charge_w"] = config.groups[i].charge_w;
+    g["volume_l"] = config.groups[i].volume_l;
+    g["priority"] = config.groups[i].priority;
+  }
+}
+
+String getconfig() {
+  String configweb;
+  configweb.reserve(768);
+  JsonDocument doc;
+  fillConfigJson(doc);
   serializeJson(doc, configweb);
-  return String(configweb);
+  return configweb;
 }
 
 String getMinuteur(const Programme& minuteur ) {
@@ -960,9 +1034,7 @@ String getMinuteur() {
   return retour;
 }
 
-String getmqtt() {
-  String retour;
-  JsonDocument doc;
+void fillMqttJson(JsonDocument& doc) {
   doc["server"] = config.hostname;
   doc["port"] = config.port;
   doc["topic"] = config.Publish;
@@ -975,8 +1047,15 @@ String getmqtt() {
   doc["IDX"] = config.IDX;
   doc["idxtemp"] = config.IDXTemp;
   doc["IDXAlarme"] = config.IDXAlarme;
+}
+
+String getmqtt() {
+  String retour;
+  retour.reserve(384);
+  JsonDocument doc;
+  fillMqttJson(doc);
   serializeJson(doc, retour);
-  return String(retour);
+  return retour;
 }
 
 String getcomplement() {
