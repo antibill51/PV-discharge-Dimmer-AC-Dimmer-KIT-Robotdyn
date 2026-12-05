@@ -537,6 +537,38 @@ void call_pages() {
     request->send(LittleFS, "/config.json", String(), true);
   });
 
+  server.on("/setgroups", HTTP_POST, [](AsyncWebServerRequest *request) {
+    if (!checkAuth(request)) return;
+    if (!request->hasParam("groups", true)) {
+      request->send(400, "application/json", "{\"ok\":false,\"err\":\"missing groups\"}");
+      return;
+    }
+    JsonDocument doc;
+    DeserializationError err = deserializeJson(doc, request->getParam("groups", true)->value());
+    if (err || !doc.is<JsonArray>()) {
+      request->send(400, "application/json", "{\"ok\":false,\"err\":\"invalid json\"}");
+      return;
+    }
+    JsonArray arr = doc.as<JsonArray>();
+    config.num_groups = 0;
+    for (JsonObject g : arr) {
+      if (config.num_groups >= MAX_SSR_GROUPS) break;
+      SSRGroupConfig &gr = config.groups[config.num_groups];
+      gr.active = g["active"] | true;
+      strlcpy(gr.name, g["name"] | "Groupe", sizeof(gr.name));
+      gr.ssr_mask = g["ssr_mask"] | 0;
+      strlcpy(gr.dallas_addr, g["dallas_addr"] | config.DALLAS, sizeof(gr.dallas_addr));
+      gr.maxtemp = g["maxtemp"] | config.maxtemp;
+      gr.trigger = g["trigger"] | config.trigger;
+      gr.charge_w = g["charge_w"] | 0;
+      gr.volume_l = g["volume_l"] | 200;
+      gr.priority = g["priority"] | (config.num_groups + 1);
+      config.num_groups++;
+    }
+    config.saveConfiguration();
+    request->send(200, "application/json", "{\"ok\":true}");
+  });
+
   server.on("/readmqtt", HTTP_ANY, [](AsyncWebServerRequest *request){
     request->send(200, "text/html", readmqttsave().c_str());
   });
