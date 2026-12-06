@@ -805,7 +805,7 @@ void loop() {
   if (now_wh - last_wh_ms >= 5000) {
     float dt_ms = (float)(now_wh - last_wh_ms);
     last_wh_ms = now_wh;
-    float power_w = abs((float)sysvar.puissance * (float)config.charge / 100.0f);
+    float power_w = abs((float)unified_dimmer.get_power() * (float)config.charge / 100.0f);
     float wh_inc = (dt_ms * power_w) / 3600000.0f;
     if (programme.run || programme_marche_forcee.run) {
       WHforced += wh_inc;

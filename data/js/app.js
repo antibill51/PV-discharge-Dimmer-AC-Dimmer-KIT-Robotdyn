@@ -1088,7 +1088,6 @@ const App = {
     return [
       { title: this.t('backup.req.general'), url: '/config', key: 'general' },
       { title: this.t('backup.req.mqtt'), url: '/getmqtt', key: 'mqtt' },
-      { title: 'Groupes SSR', url: '/ssr_groups', key: 'ssr_groups' },
       { title: 'Seuils', url: '/getseuil', key: 'seuil' },
       { title: this.t('backup.req.timer_dimmer'), url: '/getminuteur?dimmer', key: 'dimmer_timer' },
       { title: this.t('backup.req.timer_relay1'), url: '/getminuteur?relay1', key: 'relay1_timer' },
@@ -1111,12 +1110,14 @@ const App = {
       this.appendLog(log, this.t('backup.loading', { title: req.title }), 'info');
       try {
         const res = await fetch(req.url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         backup[req.key] = await res.json();
         this.replaceLastLog(log, this.t('backup.ok', { title: req.title }), 'success');
       } catch (e) {
         this.replaceLastLog(log, this.t('backup.fail', { title: req.title }), 'danger');
         hasError = true;
       }
+      await new Promise(r => setTimeout(r, 150));
     }
 
     if (!hasError) {
@@ -1235,20 +1236,6 @@ const App = {
       } catch (e) { this.replaceLastLog(log, this.t('backup.fail', { title: titleMqtt }), 'danger'); }
     } else {
       this.appendLog(log, this.t('backup.absent', { title: titleMqtt }), 'warn');
-    }
-
-    if (data.ssr_groups) {
-      this.appendLog(log, this.t('backup.loading', { title: 'Groupes SSR' }), 'info');
-      try {
-        await fetch('/setgroups', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data.ssr_groups),
-        });
-        this.replaceLastLog(log, this.t('backup.ok', { title: 'Groupes SSR' }), 'success');
-      } catch (e) { this.replaceLastLog(log, this.t('backup.fail', { title: 'Groupes SSR' }), 'danger'); }
-    } else {
-      this.appendLog(log, this.t('backup.absent', { title: 'Groupes SSR' }), 'warn');
     }
 
     if (data.seuil) {
