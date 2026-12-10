@@ -213,9 +213,12 @@ public:
 
 
 public: void HA_unpublish(){
-    if (name == "none" || object_id.length() == 0 || !entity_type || strlen(entity_type) == 0) return;
+    if (!client.connected() || object_id.length() == 0 || !entity_type || strlen(entity_type) == 0) return;
     String topic = String("homeassistant/") + entity_type + "/" + get_node_id() + "/" + object_id + "/config";
+    sysvar.wait_unlock_mqtt();
     client.publish(topic.c_str(), "", true);
+    client.loop();
+    delay(5);
 }
 
 public: void HA_discovery(){
@@ -831,10 +834,25 @@ void HA_discover(){
         device_group_boost[g].HA_discovery();
         device_group_boost[g].sendInt(0);
       } else {
+        String gid = String("group_") + String(g + 1);
+        device_group_temp[g].Set_object_id(gid + "_temp");
+        device_group_temp[g].Set_entity_type("sensor");
         device_group_temp[g].HA_unpublish();
+
+        device_group_power[g].Set_object_id(gid + "_power");
+        device_group_power[g].Set_entity_type("sensor");
         device_group_power[g].HA_unpublish();
+
+        device_group_route_wh[g].Set_object_id(gid + "_route_wh");
+        device_group_route_wh[g].Set_entity_type("sensor");
         device_group_route_wh[g].HA_unpublish();
+
+        device_group_force_wh[g].Set_object_id(gid + "_force_wh");
+        device_group_force_wh[g].Set_entity_type("sensor");
         device_group_force_wh[g].HA_unpublish();
+
+        device_group_boost[g].Set_object_id(gid + "_boost");
+        device_group_boost[g].Set_entity_type("switch");
         device_group_boost[g].HA_unpublish();
       }
     }
