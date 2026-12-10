@@ -374,6 +374,7 @@ void callback(char* topic, byte* payload, unsigned int length) {
     }
   }
   
+  delete[] arrivage;
   return;
 }
 
@@ -440,35 +441,9 @@ void connect_and_subscribe() {
     if (!client.connected() && WiFi.isConnected()) {
       Serial.print("Attempting MQTT connection...\n");
       connectToMqtt();
-      delay(1000);   // Attente d'avoir le callback de connexion MQTT avant de faire les subscriptions
     }
 
     if (mqttConnected) {
-      recreate_topic();
-      logging.Set_log_init(Subscribe_MQTT);
-
-      Serial.println("connected");
-      logging.Set_log_init("Connected\r\n");
-
-      logging.Set_log_init("Call HA discover\r\n");
-      Serial.println("Call HA discover");
-      HA_discover();
-
-      logging.Set_log_init("Other subscriptions...\r\n");
-      Serial.println("Other subscriptions...");
-      if (mqtt_config.mqtt && strlen(config.SubscribePV) !=0 ) {client.subscribe(config.SubscribePV,1);} // NOSONAR
-      if (mqtt_config.mqtt && strlen(config.SubscribeTEMP) != 0 ) {client.subscribe(config.SubscribeTEMP,1);} // NOSONAR
-      client.subscribe(command_switch.c_str(),1);
-      client.subscribe(command_number.c_str(),1);
-      client.subscribe(command_select.c_str(),1);
-      client.subscribe(command_button.c_str(),1);
-      Serial.print("Subscribe to ");
-      Serial.println(command_switch.c_str());
-      
-
-      String node_id = config.say_my_name;
-      auto save_command = String("Xlyric/sauvegarde/"+ node_id );
-
       int instant_power = sysvar.puissance;
       /// correction 19/04 valeur remonté au dessus du max conf
       Mqtt_send_DOMOTICZ(String(config.IDX), String (sysvar.puissance * config.charge/100));
@@ -517,7 +492,7 @@ void connectToMqtt() {
   client.setCallback(callback);
   client.setKeepAlive(120);
   client.setBufferSize(1024);
-  client.connect(config.say_my_name, mqtt_config.username, mqtt_config.password, arrayWill, 2, true, "offline");
+  client.connect(config.say_my_name, mqtt_config.username, mqtt_config.password, arrayWill, 1, true, "offline");
 
   // affig en debug l'état de client.connected
   if (client.connected()) {

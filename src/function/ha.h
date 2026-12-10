@@ -247,14 +247,17 @@ public: void HA_discovery(){
                     + HA_device_declare() +
                     "}";
 
-    if (object_id.length() != 0) {
-      sysvar.wait_unlock_mqtt();
-      client.publish(String(topic+object_id+"/config").c_str(), device.c_str(),true);  // déclaration autoconf dimmer
+    if (!client.connected()) {
+      return;
     }
-    else {
-      sysvar.wait_unlock_mqtt();
-      client.publish(String(topic+"config").c_str(), device.c_str(),true);   // déclaration autoconf dimmer
+    sysvar.wait_unlock_mqtt();
+    String full_topic = (object_id.length() != 0) ? (topic + object_id + "/config") : (topic + "config");
+    if (!client.publish(full_topic.c_str(), device.c_str(), true)) {  // déclaration autoconf dimmer
+      client.disconnect();
+      return;
     }
+    client.loop();
+    delay(10);
 
   }
 

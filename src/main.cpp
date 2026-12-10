@@ -1052,12 +1052,13 @@ void loop() {
 
       if (!AP && mqtt_config.mqtt ) {
         Mqtt_send_DOMOTICZ(String(config.IDXAlarme), String("Ballon chaud " ),"Alerte");        /// send alert to MQTT
-        device_dimmer_alarm_temp.send("Hot water");
+        device_dimmer_alarm_temp.send(stringBool(sysvar.security));
       }
       alerte=true;
     }
-    //// Trigger de sécurité température
-    if ( sysvar.celsius[sysvar.dallas_maitre] <= (config.maxtemp - (config.maxtemp*config.trigger/100)) ) {
+    //// Trigger de sécurité température (hystérésis flottant >= 1.0 °C pour éviter l'oscillation si trigger=0 ou faible)
+    float hyst = max(1.0f, config.maxtemp * config.trigger / 100.0f);
+    if ( sysvar.celsius[sysvar.dallas_maitre] <= (config.maxtemp - hyst) ) {
       sysvar.security = false;
       logging.alerte_web="RAS";
       if (!AP && mqtt_config.mqtt && config.HA) {
