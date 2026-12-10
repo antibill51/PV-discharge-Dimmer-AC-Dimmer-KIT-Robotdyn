@@ -108,9 +108,17 @@ private: String HA_sensor_type() {
       dev_cla_str = String("\"dev_cla\": \"") + dev_cla + "\",";
     }
     if (strcmp(entity_type, "sensor") == 0) {
+      String unit_str = "";
+      if (strlen(unit_of_meas) > 0) {
+        unit_str = String("\"unit_of_meas\": \"") + unit_of_meas + "\",";
+      }
+      String stat_cla_str = "";
+      if (strlen(stat_cla) > 0) {
+        stat_cla_str = String("\"stat_cla\": \"") + stat_cla + "\",";
+      }
       info = dev_cla_str +
-             "\"unit_of_meas\": \"" + unit_of_meas + "\","
-             "\"stat_cla\": \"" + stat_cla + "\","
+             unit_str +
+             stat_cla_str +
              "\"value_template\": \"{{ value_json." + object_id + " }}\",";
     }
     else if (strcmp(entity_type, "switch") == 0) {
