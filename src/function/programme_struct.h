@@ -38,6 +38,7 @@ public:
   int puissance=100;
   int duree=120;
   bool mode_cible = false;
+  bool cible_en_cours = false;
   int volume_cumulus = 200;
   char heure_cible[6] = "07:00";  // NOSONAR
   char last_heure_cible_log[6] = "";  // NOSONAR
@@ -73,6 +74,7 @@ public: void saveProgramme() {
     doc["puissance"] = puissance;
     doc["duree"] = duree;
     doc["mode_cible"] = mode_cible;
+    doc["cible_en_cours"] = cible_en_cours;
     doc["volume_cumulus"] = volume_cumulus;
     doc["heure_cible"] = heure_cible;
 
@@ -124,6 +126,7 @@ public: bool loadProgramme() {
     puissance = doc["puissance"] | 100;                // defaut à 100 %
     duree = doc["duree"] | 120;                        // defaut à 120 min
     mode_cible = doc["mode_cible"] | false;
+    cible_en_cours = doc["cible_en_cours"] | false;
     volume_cumulus = doc["volume_cumulus"] | 200;
     strlcpy(heure_cible, doc["heure_cible"] | "07:00", sizeof(heure_cible));
 
@@ -133,10 +136,34 @@ public: bool loadProgramme() {
 
   /// Calcule heure_demarrage et heure_arret à partir de heure_cible, volume_cumulus, temperature cible et T_actuelle
   /// Retourne true si heure_demarrage a changé
-  bool update_heure_cible(float temp_actuelle, int charge_w) {
+  bool update_heure_cible(float temp_actuelle, int charge_w, bool force = false) {
     if (!mode_cible || check_data(heure_cible)) return false;
     int hc = 0, mc = 0;
     if (sscanf(heure_cible, "%d:%d", &hc, &mc) != 2) return false;
+
+    if (force) {
+      cible_en_cours = false;
+    } else if (cible_en_cours) {
+      struct tm timeinfo;
+      memset(&timeinfo, 0, sizeof(timeinfo));
+      int hd = 0, md = 0, ha = 0, ma = 0;
+      if (getLocalTime(&timeinfo) &&
+          !check_data(heure_demarrage) && !check_data(heure_arret) &&
+          sscanf(heure_demarrage, "%d:%d", &hd, &md) == 2 &&
+          sscanf(heure_arret, "%d:%d", &ha, &ma) == 2 &&
+          strcmp(heure_demarrage, heure_arret) != 0) {
+        int now_m = timeinfo.tm_hour * 60 + timeinfo.tm_min;
+        int deb_m = hd * 60 + md;
+        int fin_m = ha * 60 + ma;
+        bool in_window = (fin_m > deb_m) ? (now_m >= deb_m && now_m < fin_m) : (now_m >= deb_m || now_m < fin_m);
+        if (in_window) {
+          return false; // Conserve heure_demarrage pendant la fenêtre active (y compris après reboot)
+        }
+      }
+      cible_en_cours = false;
+      saveProgramme();
+    }
+
     snprintf(heure_arret, sizeof(heure_arret), "%02d:%02d", hc, mc);
 
     if (temp_actuelle <= -50.0f || charge_w <= 0 || volume_cumulus <= 0) return false;

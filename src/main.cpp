@@ -360,6 +360,8 @@ void setup() {
   #else
   rst_info *reset_info = ESP.getResetInfoPtr();
   Serial.printf("Reason for reset: %d\n", reset_info->reason);
+  snprintf(temp_buffer, sizeof(temp_buffer), "Reason for reset: %d\r\n", reset_info->reason);
+  logging.Set_log_init(temp_buffer);
 
   #endif
 
@@ -821,11 +823,22 @@ void loop() {
   /// limitation de la taille de la chaine de log
   logging.clean_log_init();
 
-  /// detection de la perte de wifi
-  if (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print("NO WIFI - Restarting Dimmer");
-    config.restart = true;
+  /// detection de la perte de wifi (reconnexion auto, reboot seulement si perte > 5 min)
+  static unsigned long wifi_lost_since = 0;
+  if (!AP && WiFi.status() != WL_CONNECTED) {
+    if (wifi_lost_since == 0) {
+      wifi_lost_since = millis() ? millis() : 1;
+      Serial.println("WiFi lost, waiting for auto-reconnect...");
+      logging.Set_log_init("WiFi perdu, attente reconnexion\r\n", true);
+    } else if (millis() - wifi_lost_since >= 300000UL && !shouldRestart) {
+      Serial.println("NO WIFI > 5 min - Restarting Dimmer");
+      logging.Set_log_init("WiFi perdu > 5 min, redémarrage\r\n", true);
+      config.restart = true;
+    }
+  } else if (wifi_lost_since != 0) {
+    wifi_lost_since = 0;
+    Serial.println("WiFi reconnected");
+    logging.Set_log_init("WiFi reconnecté\r\n", true);
   }
 
   // gestion de la température minimum.
@@ -856,6 +869,11 @@ void loop() {
     // (sinon l'arrêt du minuteur ou sa sécurité température coupe le boost et remet son heure à 00:00)
     bool stop_minuteur = programme.run && programme.stop_progr();
     bool stop_boost = programme_marche_forcee.run && programme_marche_forcee.stop_progr();
+
+    if (stop_minuteur && programme.cible_en_cours && !sysvar.security) {
+      programme.cible_en_cours = false;
+      programme.saveProgramme();
+    }
 
     if (stop_boost) {
       // on remet les valeurs de temps programme_marche_force à 00:00
@@ -930,6 +948,10 @@ void loop() {
       }
     }
     if (programme.start_progr() ||  programme_marche_forcee.start_progr()) {
+      if (programme.run && programme.mode_cible && !programme.cible_en_cours) {
+        programme.cible_en_cours = true;
+        programme.saveProgramme();
+      }
       // definition de la puissance à appliquer
       if ( programme.puissance > config.maxpow ) {     sysvar.puissance=config.maxpow; }
       else { sysvar.puissance = programme.puissance; }
