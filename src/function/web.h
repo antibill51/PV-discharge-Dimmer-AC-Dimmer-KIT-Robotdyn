@@ -1069,6 +1069,7 @@ String getMinuteur(const Programme& minuteur ) {
   doc["mode_cible"] = minuteur.mode_cible;
   doc["volume_cumulus"] = minuteur.volume_cumulus;
   doc["heure_cible"] = minuteur.heure_cible;
+  doc["coeff_chauffe"] = roundf(minuteur.coeff_chauffe * 100.0f) / 100.0f;
   String retour;
   serializeJson(doc, retour);
   return retour;

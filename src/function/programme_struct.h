@@ -43,9 +43,13 @@ public:
   char heure_cible[6] = "07:00";  // NOSONAR
   char last_heure_cible_log[6] = "";  // NOSONAR
   int last_duree_min = 0;
+  float coeff_chauffe = 1.0f;
 
 private:
   bool security = false;
+  unsigned long cible_start_ms = 0;
+  float cible_start_temp = 0.0f;
+  int cible_charge_w = 0;
   String name;
 
 /// setter pour le nom du programme
@@ -77,6 +81,7 @@ public: void saveProgramme() {
     doc["cible_en_cours"] = cible_en_cours;
     doc["volume_cumulus"] = volume_cumulus;
     doc["heure_cible"] = heure_cible;
+    doc["coeff_chauffe"] = coeff_chauffe;
 
     // Open file for writing
     File configFile = LittleFS.open(c_file, "w");
@@ -129,6 +134,8 @@ public: bool loadProgramme() {
     cible_en_cours = doc["cible_en_cours"] | false;
     volume_cumulus = doc["volume_cumulus"] | 200;
     strlcpy(heure_cible, doc["heure_cible"] | "07:00", sizeof(heure_cible));
+    coeff_chauffe = doc["coeff_chauffe"] | 1.0f;
+    if (coeff_chauffe < 0.35f || coeff_chauffe > 1.20f) coeff_chauffe = 1.0f;
 
     configFile.close();
     return true;
@@ -174,7 +181,8 @@ public: bool loadProgramme() {
     } else {
       float p_eff = (float)charge_w * ((puissance > 0) ? (float)puissance / 100.0f : 1.0f);
       float e_wh = (float)volume_cumulus * 1.163f * delta_t;
-      int duree_min = (int)ceilf((e_wh / p_eff) * 60.0f);
+      float coeff = (coeff_chauffe >= 0.35f && coeff_chauffe <= 1.20f) ? coeff_chauffe : 1.0f;
+      int duree_min = (int)ceilf((e_wh / p_eff) * 60.0f * coeff);
       if (duree_min < 1) duree_min = 1;
       if (duree_min > 720) duree_min = 720;
       last_duree_min = duree_min;
@@ -186,6 +194,47 @@ public: bool loadProgramme() {
 
     if (strcmp(heure_demarrage, last_heure_cible_log) != 0) {
       strlcpy(last_heure_cible_log, heure_demarrage, sizeof(last_heure_cible_log));
+      return true;
+    }
+    return false;
+  }
+
+  void start_cible_learning(float temp_actuelle, int charge_w) {
+    if (!mode_cible || temp_actuelle <= -50.0f || charge_w <= 0) return;
+    cible_start_ms = millis() ? millis() : 1;
+    cible_start_temp = temp_actuelle;
+    cible_charge_w = charge_w;
+  }
+
+  /// Met à jour coeff_chauffe (EMA) en fin de cycle cible. Retourne true si coeff_chauffe a changé.
+  bool finish_cible_learning(float temp_actuelle) {
+    if (cible_start_ms == 0) return false;
+    float duree_reelle_min = (float)(millis() - cible_start_ms) / 60000.0f;
+    float start_temp = cible_start_temp;
+    int charge_w = cible_charge_w;
+    cible_start_ms = 0;
+
+    if (!mode_cible || duree_reelle_min < 10.0f) return false;
+
+    if (security) {
+      float delta_t = (float)temperature - start_temp;
+      if (delta_t < 3.0f || charge_w <= 0 || volume_cumulus <= 0) return false;
+      float p_eff = (float)charge_w * ((puissance > 0) ? (float)puissance / 100.0f : 1.0f);
+      float e_wh = (float)volume_cumulus * 1.163f * delta_t;
+      float duree_theo = (e_wh / p_eff) * 60.0f;
+      if (duree_theo <= 0.0f) return false;
+      float ratio = duree_reelle_min / duree_theo;
+      if (ratio < 0.35f) ratio = 0.35f;
+      if (ratio > 1.20f) ratio = 1.20f;
+      coeff_chauffe = 0.70f * coeff_chauffe + 0.30f * ratio;
+      if (coeff_chauffe < 0.35f) coeff_chauffe = 0.35f;
+      if (coeff_chauffe > 1.20f) coeff_chauffe = 1.20f;
+      return true;
+    }
+
+    if (temp_actuelle > -50.0f && temp_actuelle < (float)temperature - 0.5f) {
+      coeff_chauffe += 0.05f;
+      if (coeff_chauffe > 1.20f) coeff_chauffe = 1.20f;
       return true;
     }
     return false;

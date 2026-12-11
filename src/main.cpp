@@ -870,9 +870,21 @@ void loop() {
     bool stop_minuteur = programme.run && programme.stop_progr();
     bool stop_boost = programme_marche_forcee.run && programme_marche_forcee.stop_progr();
 
-    if (stop_minuteur && programme.cible_en_cours && !sysvar.security) {
-      programme.cible_en_cours = false;
-      programme.saveProgramme();
+    if (stop_minuteur) {
+      bool need_save = false;
+      if (programme.cible_en_cours && !sysvar.security) {
+        programme.cible_en_cours = false;
+        need_save = true;
+      }
+      if (programme.finish_cible_learning(sysvar.celsius[sysvar.dallas_maitre])) {
+        char buf[64];
+        snprintf(buf, sizeof(buf), "EMA cible: coeff=%.2f", programme.coeff_chauffe);
+        logging.Set_log_init(buf, true);
+        need_save = true;
+      }
+      if (need_save) {
+        programme.saveProgramme();
+      }
     }
 
     if (stop_boost) {
@@ -948,9 +960,13 @@ void loop() {
       }
     }
     if (programme.start_progr() ||  programme_marche_forcee.start_progr()) {
-      if (programme.run && programme.mode_cible && !programme.cible_en_cours) {
-        programme.cible_en_cours = true;
-        programme.saveProgramme();
+      if (programme.run && programme.mode_cible) {
+        int grp0_charge = (config.num_groups > 0 && config.groups[0].active && config.groups[0].charge_w > 0) ? config.groups[0].charge_w : config.charge;
+        programme.start_cible_learning(sysvar.celsius[sysvar.dallas_maitre], grp0_charge);
+        if (!programme.cible_en_cours) {
+          programme.cible_en_cours = true;
+          programme.saveProgramme();
+        }
       }
       // definition de la puissance à appliquer
       if ( programme.puissance > config.maxpow ) {     sysvar.puissance=config.maxpow; }
