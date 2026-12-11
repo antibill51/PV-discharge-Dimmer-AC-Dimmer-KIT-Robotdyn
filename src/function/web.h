@@ -451,6 +451,13 @@ void call_pages() {
 
   server.on("/setminuteur", HTTP_ANY, [] (AsyncWebServerRequest *request) {
     if (!checkAuth(request)) return;
+    auto applyCoeff = [&](Programme& prog) -> bool {
+      if (!request->hasParam("coeff_chauffe")) return false;
+      float c = request->getParam("coeff_chauffe")->value().toFloat();
+      if (c < 0.35f || c > 1.20f) return false;
+      prog.coeff_chauffe = c;
+      return true;
+    };
     String name;
     if (request->hasParam("dimmer")) {
       if (request->hasParam("heure_demarrage")) {
@@ -474,9 +481,13 @@ void call_pages() {
       if (request->hasParam("heure_cible")) {
         request->getParam("heure_cible")->value().toCharArray(programme.heure_cible, 6);
       }
+      bool coeff_changed = applyCoeff(programme);
       if (request->hasParam("temperature")) {
         programme.temperature = request->getParam(
           "temperature")->value().toInt();
+        programme.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge, true);
+        programme.saveProgramme();
+      } else if (coeff_changed) {
         programme.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge, true);
         programme.saveProgramme();
       }
@@ -504,6 +515,7 @@ void call_pages() {
       if (request->hasParam("heure_cible")) {
         request->getParam("heure_cible")->value().toCharArray(programme_relay1.heure_cible, 6);
       }
+      applyCoeff(programme_relay1);
       programme_relay1.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge, true);
       programme_relay1.saveProgramme();
       request->send(200, "application/json", getMinuteur(programme_relay1));
@@ -530,6 +542,7 @@ void call_pages() {
       if (request->hasParam("heure_cible")) {
         request->getParam("heure_cible")->value().toCharArray(programme_relay2.heure_cible, 6);
       }
+      applyCoeff(programme_relay2);
       programme_relay2.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge, true);
       programme_relay2.saveProgramme();
       request->send(200, "application/json",  getMinuteur(programme_relay2));
