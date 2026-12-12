@@ -656,6 +656,11 @@ void setup() {
 
   devices_init(); // initialisation des devices HA
 
+  /// init du NTP avant MQTT (évite de bloquer la socket MQTT pendant la synchro NTP et horodate les logs MQTT)
+  if (!AP) {
+    ntpinit();
+  }
+
   /// MQTT
   if (!AP && mqtt_config.mqtt) {
     Serial.println("Connection MQTT" );
@@ -663,7 +668,7 @@ void setup() {
 
     /// Configuration et connexion MQTT
     async_mqtt_init();
-    delay(1000);
+    client.loop();
     /// pour remonter un 0 sur le MQTT
     if (config.HA || config.JEEDOM) {
       device_dimmer.sendInt(sysvar.puissance);
@@ -711,8 +716,6 @@ void setup() {
 
 
 
-  /// init du NTP
-  ntpinit();
   // INIT DE l'oled 
   #ifdef ESP32
   init_ui();  
@@ -788,7 +791,7 @@ void setup() {
   logging.Set_log_init("\r\n");
  
   programme_marche_forcee.temperature = config.maxtemp;
-  delay(1000);
+  client.loop();
 }
 
 
