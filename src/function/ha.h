@@ -142,7 +142,6 @@ private: String HA_sensor_type() {
              "\"val_tpl\": \"{{ value_json."+ object_id +" }}\","
              "\"cmd_t\": \""+ topic_Xlyric + "command/" +  entity_type + "/" + object_id + "\","
              "\"cmd_tpl\": \"{ \\\""+object_id+"\\\" : {{ value }} } \","
-             "\"entity_category\": \""+ entity_category + "\","
              "\"max\": \""+max+"\","
              "\"min\": \""+min+"\","
              "\"step\": \""+step+"\",";
@@ -151,7 +150,6 @@ private: String HA_sensor_type() {
       info = "\"val_tpl\": \"{{ value_json."+ object_id +" }}\","
              "\"cmd_t\": \""+ topic_Xlyric + "command/" +  entity_type + "/" + object_id + "\","
              "\"cmd_tpl\": \"{ \\\""+object_id+"\\\" : \\\"{{ value }}\\\" } \","
-             "\"entity_category\": \""+ entity_category + "\","
              "\"options\": ["+ entity_option + "],";
     }
     else if (strcmp(entity_type, "binary_sensor") == 0) {
@@ -161,8 +159,7 @@ private: String HA_sensor_type() {
              "\"val_tpl\": \"{{ 'true' if (value_json."+ object_id +" | string | lower in ['true', '1']) else 'false' }}\",";
     }
     else if (strcmp(entity_type, "button") == 0) {
-      info = String("\"entity_category\": \"") + entity_category + "\","
-             "\"cmd_t\": \""+ topic_Xlyric + "command/" +  entity_type + "/" + object_id + "\","
+      info = "\"cmd_t\": \""+ topic_Xlyric + "command/" +  entity_type + "/" + object_id + "\","
              "\"pl_prs\": \"{ \\\""+object_id+"\\\" : 1  } \",";
     }
     return info;
@@ -230,6 +227,7 @@ public: void HA_discovery(){
     String node_mac = get_node_mac();
 
     String icon_str = (strlen(icon) > 0) ? (String("\"ic\": \"") + icon + "\",") : "";
+    String entity_cat_str = (strlen(entity_category) > 0) ? (String("\"entity_category\": \"") + entity_category + "\",") : "";
     String retain_str = retain ? "\"ret\":true," : "";
     String expire_str = expire_after ? (String("\"exp_aft\": \"") + String(MQTT_INTERVAL) + "\", ") : "";
 
@@ -244,6 +242,7 @@ public: void HA_discovery(){
         "stat_t": ")" + topic_Xlyric + "sensors/" + object_id + "/state" + R"(",
         "avty_t": ")" + topic_Xlyric + "status\","
                     + HA_sensor_type()
+                    + entity_cat_str
                     + icon_str
                     + retain_str
                     + expire_str
