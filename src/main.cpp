@@ -298,6 +298,8 @@ IPAddress _ip,_gw,_sn,gatewayIP;   // NOSONAR
 //************* Setup
 //***********************************
 
+volatile bool ota_in_progress = false;
+
 void setup() {
   pinMode(outputPin, OUTPUT);
   digitalWrite(outputPin, LOW);
@@ -619,9 +621,15 @@ void setup() {
   ElegantOTA.begin(&server);      // Start ElegantOTA
   ElegantOTA.setAutoReboot(true);
   ElegantOTA.onStart([]() {
-    Serial.println(F("OTA start: stopping dimmer & ZC IRQ"));
-    unified_dimmer.set_power(0);
-    unified_dimmer.dimmer_off();
+    ota_in_progress = true;
+    Serial.println(F("OTA start: stopping dimmer, timer1 & ZC IRQ"));
+    #ifdef ROBOTDYN
+    #if defined(ESP8266)
+    timer1_disable();
+    timer1_detachInterrupt();
+    #endif
+    detachInterrupt(digitalPinToInterrupt(zerocross));
+    #endif
     digitalWrite(outputPin, LOW);
     #ifdef outputPin2
     digitalWrite(outputPin2, LOW);
@@ -629,9 +637,12 @@ void setup() {
     #ifdef outputPin3
     digitalWrite(outputPin3, LOW);
     #endif
-    #ifdef ROBOTDYN
-    detachInterrupt(digitalPinToInterrupt(zerocross));
-    #endif
+  });
+  ElegantOTA.onEnd([](bool success) {
+    if (!success) {
+      Serial.println(F("OTA failed: rebooting to restore dimmer"));
+      ESP.restart();
+    }
   });
   //***********************************
   //************* Setup - Web pages
@@ -803,6 +814,11 @@ unsigned long restartTime = 0;
 /// LOOP
 /////////////////////
 void loop() {
+  if (ota_in_progress) {
+    ElegantOTA.loop();
+    delay(10);
+    return;
+  }
   client.loop();
   ElegantOTA.loop();
 
