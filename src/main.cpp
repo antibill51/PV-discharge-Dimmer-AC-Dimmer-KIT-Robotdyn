@@ -352,15 +352,41 @@ void setup() {
 
   #if defined(ESP32) || defined(ESP32ETH)
   esp_reset_reason_t reset_reason = esp_reset_reason();
-  Serial.printf("Reason for reset: %d\n", reset_reason);
-  
-  snprintf(temp_buffer, sizeof(temp_buffer), "Reason for reset: %d", reset_reason);
+  const char* rr_name = "UNKNOWN";
+  switch (reset_reason) {
+    case ESP_RST_POWERON:   rr_name = "POWERON"; break;
+    case ESP_RST_EXT:       rr_name = "EXT"; break;
+    case ESP_RST_SW:        rr_name = "SW"; break;
+    case ESP_RST_PANIC:     rr_name = "PANIC"; break;
+    case ESP_RST_INT_WDT:   rr_name = "INT_WDT"; break;
+    case ESP_RST_TASK_WDT:  rr_name = "TASK_WDT"; break;
+    case ESP_RST_WDT:       rr_name = "WDT"; break;
+    case ESP_RST_DEEPSLEEP: rr_name = "DEEPSLEEP"; break;
+    case ESP_RST_BROWNOUT:  rr_name = "BROWNOUT"; break;
+    case ESP_RST_SDIO:      rr_name = "SDIO"; break;
+    default: break;
+  }
+  snprintf(sysvar.reset_reason_str, sizeof(sysvar.reset_reason_str), "%s (%d)", rr_name, (int)reset_reason);
+  Serial.printf("Reason for reset: %s\n", sysvar.reset_reason_str);
+  snprintf(temp_buffer, sizeof(temp_buffer), "Reason for reset: %s", sysvar.reset_reason_str);
   logging.Set_log_init(temp_buffer);
 
   #else
   rst_info *reset_info = ESP.getResetInfoPtr();
-  Serial.printf("Reason for reset: %d\n", reset_info->reason);
-  snprintf(temp_buffer, sizeof(temp_buffer), "Reason for reset: %d\r\n", reset_info->reason);
+  const char* rr_name = "UNKNOWN";
+  switch (reset_info->reason) {
+    case REASON_DEFAULT_RST:      rr_name = "POWERON"; break;
+    case REASON_WDT_RST:          rr_name = "HW_WDT"; break;
+    case REASON_EXCEPTION_RST:    rr_name = "EXCEPTION"; break;
+    case REASON_SOFT_WDT_RST:     rr_name = "SW_WDT"; break;
+    case REASON_SOFT_RESTART:     rr_name = "SW_RESTART"; break;
+    case REASON_DEEP_SLEEP_AWAKE: rr_name = "DEEPSLEEP"; break;
+    case REASON_EXT_SYS_RST:      rr_name = "EXT"; break;
+    default: break;
+  }
+  snprintf(sysvar.reset_reason_str, sizeof(sysvar.reset_reason_str), "%s (%d)", rr_name, (int)reset_info->reason);
+  Serial.printf("Reason for reset: %s | %s\n", sysvar.reset_reason_str, ESP.getResetInfo().c_str());
+  snprintf(temp_buffer, sizeof(temp_buffer), "Reset: %s | %s", sysvar.reset_reason_str, ESP.getResetInfo().c_str());
   logging.Set_log_init(temp_buffer);
 
   #endif
@@ -1276,6 +1302,28 @@ void loop() {
   //// protection contre l'absence de commande  
   if ( !programme.run && !programme_marche_forcee.run && !config.preheat ) { 
     unified_dimmer.auto_off(AUTO_OFF);
+  }
+
+  //// Diagnostic périodique (60s) : heap, uptime, RSSI vers HA + alerte log si heap faible
+  static unsigned long last_diag_ms = 0;
+  if (millis() - last_diag_ms >= 60000UL) {
+    last_diag_ms = millis();
+    uint32_t free_h = ESP.getFreeHeap();
+    if (free_h < 20000) {
+      char buf[64];
+      snprintf(buf, sizeof(buf), "WARN low heap: %u B", (unsigned)free_h);
+      logging.Set_log_init(buf, true);
+    }
+    if (!AP && mqtt_config.mqtt && config.HA && client.connected()) {
+      device_dimmer_free_heap.sendInt((int)free_h);
+      #if defined(ESP32) || defined(ESP32ETH)
+      device_dimmer_min_free_heap.sendInt((int)ESP.getMinFreeHeap());
+      #else
+      device_dimmer_min_free_heap.sendInt((int)ESP.getMaxFreeBlockSize());
+      #endif
+      device_dimmer_uptime.sendInt((int)(millis() / 1000));
+      device_dimmer_rssi.sendInt(WiFi.RSSI());
+    }
   }
   
   delay(100); 

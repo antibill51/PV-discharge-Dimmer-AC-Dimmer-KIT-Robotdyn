@@ -325,6 +325,11 @@ HA device_dimmer_send_power;
 HA device_dimmer_child_mode;
 HA device_dimmer_alternate_ssr;
 HA device_dimmer_start_ssr;
+HA device_dimmer_reset_reason;
+HA device_dimmer_free_heap;
+HA device_dimmer_min_free_heap;
+HA device_dimmer_uptime;
+HA device_dimmer_rssi;
 
 /// création binary_sensor
 HA device_dimmer_alarm_temp;
@@ -506,6 +511,49 @@ void devices_init(){
   device_dimmer_start_ssr.Set_entity_category("diagnostic");
   device_dimmer_start_ssr.Set_stat_cla("measurement");
   device_dimmer_start_ssr.Set_retain_flag(true);
+
+  device_dimmer_reset_reason.Set_name("Raison du reboot");
+  device_dimmer_reset_reason.Set_object_id("reset_reason");
+  device_dimmer_reset_reason.Set_entity_type("sensor");
+  device_dimmer_reset_reason.Set_entity_category("diagnostic");
+  device_dimmer_reset_reason.Set_icon("mdi:restart-alert");
+  device_dimmer_reset_reason.Set_retain_flag(true);
+
+  device_dimmer_free_heap.Set_name("Mémoire libre");
+  device_dimmer_free_heap.Set_object_id("free_heap");
+  device_dimmer_free_heap.Set_entity_type("sensor");
+  device_dimmer_free_heap.Set_entity_category("diagnostic");
+  device_dimmer_free_heap.Set_unit_of_meas("B");
+  device_dimmer_free_heap.Set_stat_cla("measurement");
+  device_dimmer_free_heap.Set_icon("mdi:memory");
+  device_dimmer_free_heap.Set_retain_flag(true);
+
+  device_dimmer_min_free_heap.Set_name("Mémoire libre mini");
+  device_dimmer_min_free_heap.Set_object_id("min_free_heap");
+  device_dimmer_min_free_heap.Set_entity_type("sensor");
+  device_dimmer_min_free_heap.Set_entity_category("diagnostic");
+  device_dimmer_min_free_heap.Set_unit_of_meas("B");
+  device_dimmer_min_free_heap.Set_stat_cla("measurement");
+  device_dimmer_min_free_heap.Set_icon("mdi:memory");
+  device_dimmer_min_free_heap.Set_retain_flag(true);
+
+  device_dimmer_uptime.Set_name("Uptime");
+  device_dimmer_uptime.Set_object_id("uptime");
+  device_dimmer_uptime.Set_entity_type("sensor");
+  device_dimmer_uptime.Set_entity_category("diagnostic");
+  device_dimmer_uptime.Set_unit_of_meas("s");
+  device_dimmer_uptime.Set_dev_cla("duration");
+  device_dimmer_uptime.Set_stat_cla("total_increasing");
+  device_dimmer_uptime.Set_retain_flag(true);
+
+  device_dimmer_rssi.Set_name("WiFi RSSI");
+  device_dimmer_rssi.Set_object_id("rssi");
+  device_dimmer_rssi.Set_entity_type("sensor");
+  device_dimmer_rssi.Set_entity_category("diagnostic");
+  device_dimmer_rssi.Set_unit_of_meas("dBm");
+  device_dimmer_rssi.Set_dev_cla("signal_strength");
+  device_dimmer_rssi.Set_stat_cla("measurement");
+  device_dimmer_rssi.Set_retain_flag(true);
 
   // création des binary_sensor
   device_dimmer_alarm_temp.Set_name("Surchauffe");
@@ -819,6 +867,25 @@ void HA_discover(){
 
     device_dimmer_start_ssr.HA_discovery();
     device_dimmer_start_ssr.sendInt(config.get_start_ssr());
+
+    device_dimmer_reset_reason.HA_discovery();
+    device_dimmer_reset_reason.send(sysvar.reset_reason_str);
+
+    device_dimmer_free_heap.HA_discovery();
+    device_dimmer_free_heap.sendInt((int)ESP.getFreeHeap());
+
+    device_dimmer_min_free_heap.HA_discovery();
+    #if defined(ESP32) || defined(ESP32ETH)
+    device_dimmer_min_free_heap.sendInt((int)ESP.getMinFreeHeap());
+    #else
+    device_dimmer_min_free_heap.sendInt((int)ESP.getMaxFreeBlockSize());
+    #endif
+
+    device_dimmer_uptime.HA_discovery();
+    device_dimmer_uptime.sendInt((int)(millis() / 1000));
+
+    device_dimmer_rssi.HA_discovery();
+    device_dimmer_rssi.sendInt(WiFi.RSSI());
 
     device_dimmer_save.HA_discovery();
 

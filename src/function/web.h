@@ -921,6 +921,17 @@ void fillStateJson(JsonDocument& doc) {
   doc["power"] = int(instant_power * config.charge/100);
   doc["Ptotal"]  = sysvar.puissance_cumul + int(instant_power * config.charge/100);
   doc["RSSI"] = WiFi.RSSI();
+  doc["reset_reason"] = sysvar.reset_reason_str;
+  doc["uptime_s"] = (uint32_t)(millis() / 1000);
+  doc["free_heap"] = ESP.getFreeHeap();
+  #if defined(ESP32) || defined(ESP32ETH)
+  doc["min_free_heap"] = ESP.getMinFreeHeap();
+  doc["max_alloc_heap"] = ESP.getMaxAllocHeap();
+  #else
+  doc["max_free_block"] = ESP.getMaxFreeBlockSize();
+  doc["heap_frag"] = ESP.getHeapFragmentation();
+  doc["reset_info"] = ESP.getResetInfo();
+  #endif
   doc["version"] = VERSION;
   doc["build_env"] = BUILD_ENV;
   #ifdef RELAY1

@@ -493,6 +493,8 @@ struct System {
   bool security=0;
   /// @brief indique qu'une première température valide a été lue
   bool dallas_valid=false;
+  /// @brief raison du dernier reboot (initialisée au boot)
+  char reset_reason_str[32] = "unknown";
   /// @brief  état ping
   bool ping=false;
   const char pingurl[35] = "ota.apper-solaire.org";
