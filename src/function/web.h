@@ -71,9 +71,10 @@ void fillConfigJson(JsonDocument& doc);
 void fillMqttJson(JsonDocument& doc);
 
 inline void sendJsonDoc(AsyncWebServerRequest *request, const JsonDocument& doc) {
-  AsyncResponseStream *response = request->beginResponseStream("application/json");
-  serializeJson(doc, *response);
-  request->send(response);
+  String out;
+  out.reserve(640);
+  serializeJson(doc, out);
+  request->send(200, "application/json", out);
 }
 
 String textnofiles();
