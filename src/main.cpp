@@ -195,6 +195,7 @@ Wifi_struct wifi_config_fixe;
 
 /// ota 
 bool otaRequested = false;
+volatile uint16_t pendingHaSyncFlags = 0;
 
 
 //***********************************
@@ -673,7 +674,7 @@ void setup() {
       relaystate = digitalRead(RELAY2);
       device_relay2.sendInt(relaystate);
       #endif
-      HA_discover();
+      // HA_discover() est déjà exécuté dans connectToMqtt() lors de async_mqtt_init()
     }
   }
 
@@ -814,6 +815,32 @@ void loop() {
     connect_and_subscribe();
   }
 
+  /// traitement des publications MQTT différées depuis AsyncWebServer
+  if (pendingHaSyncFlags != 0) {
+    uint16_t flags = pendingHaSyncFlags;
+    pendingHaSyncFlags = 0;
+    if (!AP && mqtt_config.mqtt && client.connected()) {
+      if (flags & HA_SYNC_DISCOVER)  { HA_discover(); }
+      if (flags & HA_SYNC_BOOST) {
+        device_dimmer_boost.sendInt(programme_marche_forcee.run ? 1 : 0);
+        device_boost_temp.sendInt(programme_marche_forcee.run ? programme_marche_forcee.temperature : 0);
+        device_boost_duration.sendInt(0);
+      }
+      if (flags & HA_SYNC_MAXTEMP)   { device_dimmer_maxtemp.sendInt(config.maxtemp); }
+      if (flags & HA_SYNC_STARTPOW)  { device_dimmer_starting_pow.sendInt(config.startingpow); }
+      if (flags & HA_SYNC_MINPOW)    { device_dimmer_minpow.sendInt(config.minpow); }
+      if (flags & HA_SYNC_MAXPOW)    { device_dimmer_maxpow.sendInt(config.maxpow); }
+      if (flags & HA_SYNC_CHILDMODE) { device_dimmer_child_mode.send(config.mode); }
+      if (flags & HA_SYNC_ONOFF)     { device_dimmer_on_off.sendInt(config.dimmer_on_off); }
+      #ifdef RELAY1
+      if (flags & HA_SYNC_RELAY1)    { device_relay1.sendInt(!digitalRead(RELAY1)); }
+      #endif
+      #ifdef RELAY2
+      if (flags & HA_SYNC_RELAY2)    { device_relay2.sendInt(digitalRead(RELAY2)); }
+      #endif
+    }
+  }
+
   static unsigned long last_wh_ms = millis();
   static float WHrouted = 0.0f;
   static float WHforced = 0.0f;
@@ -837,10 +864,10 @@ void loop() {
     float wh_inc = (dt_ms * power_w) / 3600000.0f;
     if (programme.run || programme_marche_forcee.run) {
       WHforced += wh_inc;
-      if (mqttConnected && config.HA) device_dimmer_force_wh.send(String(WHforced).c_str());
+      if (mqttConnected && config.HA) device_dimmer_force_wh.sendFloat(WHforced, 2);
     } else {
       WHrouted += wh_inc;
-      if (mqttConnected && config.HA) device_dimmer_route_wh.send(String(WHrouted).c_str());
+      if (mqttConnected && config.HA) device_dimmer_route_wh.sendFloat(WHrouted, 2);
     }
   }
   #if defined(ESP8266)

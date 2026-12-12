@@ -184,6 +184,16 @@ public:
     return String("Dimmer-") + get_node_mac();
   }
 
+  void get_node_id_buf(char* buf, size_t len) const {
+    if (strlen(config.say_my_name) > 0) {
+      strlcpy(buf, config.say_my_name, len);
+      return;
+    }
+    uint8_t mac[6];
+    WiFi.macAddress(mac);
+    snprintf(buf, len, "Dimmer-%02X%02X", mac[4], mac[5]);
+  }
+
     String HA_device_declare() {
       String node_id = get_node_id();
       // Préparer l'IP en string
@@ -267,10 +277,11 @@ public: void HA_discovery(){
   /// @param value 
   void send(const char* value) {
         if (config.JEEDOM || config.HA) {
-            String node_id = get_node_id();
+            char node_id_buf[40];
+            get_node_id_buf(node_id_buf, sizeof(node_id_buf));
             char topic[100];
             snprintf(topic, sizeof(topic), "Xlyric/%s/sensors/%s/state", 
-                    node_id.c_str(), object_id.c_str());
+                    node_id_buf, object_id.c_str());
             
             char message[150];
             snprintf(message, sizeof(message), "{ \"%s\" : \"%s\" }", 
@@ -298,11 +309,6 @@ public: void HA_discovery(){
 /// création des sensors
 HA device_dimmer;
 HA device_temp[MAX_DALLAS];  // NOSONAR
-HA device_group_temp[MAX_SSR_GROUPS];
-HA device_group_power[MAX_SSR_GROUPS];
-HA device_group_route_wh[MAX_SSR_GROUPS];
-HA device_group_force_wh[MAX_SSR_GROUPS];
-HA device_group_boost[MAX_SSR_GROUPS];
 HA device_temp_master;
 
 /// création des switchs
@@ -343,7 +349,6 @@ HA device_dimmer_force_wh;
 
 // création du boost
 HA device_dimmer_boost;
-HA device_grp_boost[MAX_SSR_GROUPS];
 HA device_grp_route_wh[MAX_SSR_GROUPS];
 HA device_grp_force_wh[MAX_SSR_GROUPS];
 HA device_boost_temp;
@@ -686,45 +691,6 @@ void devices_init(){
   device_timer_cible.Set_entity_type("sensor");
   device_timer_cible.Set_retain_flag(true);
 
-  for (int g = 0; g < MAX_SSR_GROUPS; g++) {
-    if (!config.groups[g].active) continue;
-    String gname = strlen(config.groups[g].name) > 0 ? String(config.groups[g].name) : (String("Groupe ") + String(g + 1));
-    String gid = String("group_") + String(g + 1);
-
-    device_group_temp[g].Set_name(gname + " Température");
-    device_group_temp[g].Set_object_id(gid + "_temp");
-    device_group_temp[g].Set_dev_cla("temperature");
-    device_group_temp[g].Set_unit_of_meas("°C");
-    device_group_temp[g].Set_stat_cla("measurement");
-    device_group_temp[g].Set_retain_flag(true);
-
-    device_group_power[g].Set_name(gname + " Puissance");
-    device_group_power[g].Set_object_id(gid + "_power");
-    device_group_power[g].Set_dev_cla("power");
-    device_group_power[g].Set_unit_of_meas("W");
-    device_group_power[g].Set_stat_cla("measurement");
-    device_group_power[g].Set_retain_flag(true);
-
-    device_group_route_wh[g].Set_name(gname + " Routage Wh");
-    device_group_route_wh[g].Set_object_id(gid + "_route_wh");
-    device_group_route_wh[g].Set_dev_cla("energy");
-    device_group_route_wh[g].Set_unit_of_meas("Wh");
-    device_group_route_wh[g].Set_stat_cla("total_increasing");
-    device_group_route_wh[g].Set_retain_flag(true);
-
-    device_group_force_wh[g].Set_name(gname + " Forcé Wh");
-    device_group_force_wh[g].Set_object_id(gid + "_force_wh");
-    device_group_force_wh[g].Set_dev_cla("energy");
-    device_group_force_wh[g].Set_unit_of_meas("Wh");
-    device_group_force_wh[g].Set_stat_cla("total_increasing");
-    device_group_force_wh[g].Set_retain_flag(true);
-
-    device_group_boost[g].Set_name(gname + " Boost");
-    device_group_boost[g].Set_object_id(gid + "_boost");
-    device_group_boost[g].Set_entity_type("switch");
-    device_group_boost[g].Set_retain_flag(true);
-  }
-
 }
 
 void HA_discover(){
@@ -782,12 +748,13 @@ void HA_discover(){
     bool active_g = (g < config.num_groups && config.groups[g].active);
     const char* gname = active_g ? config.groups[g].name : "Groupe";
 
+    HA tmp_boost;
     snprintf(id_buf, sizeof(id_buf), "boost_g%u", g + 1);
     snprintf(name_buf, sizeof(name_buf), "BOOST %s", gname);
-    device_grp_boost[g].Set_name(name_buf);
-    device_grp_boost[g].Set_object_id(id_buf);
-    device_grp_boost[g].Set_entity_type("switch");
-    device_grp_boost[g].Set_retain_flag(true);
+    tmp_boost.Set_name(name_buf);
+    tmp_boost.Set_object_id(id_buf);
+    tmp_boost.Set_entity_type("switch");
+    tmp_boost.Set_retain_flag(true);
 
     snprintf(id_buf, sizeof(id_buf), "route_wh_g%u", g + 1);
     snprintf(name_buf, sizeof(name_buf), "Routage %s", gname);
@@ -812,12 +779,12 @@ void HA_discover(){
     device_grp_force_wh[g].Set_retain_flag(true);
 
     if (active_g) {
-      device_grp_boost[g].HA_discovery();
-      device_grp_boost[g].sendInt(0);
+      tmp_boost.HA_discovery();
+      tmp_boost.sendInt(0);
       device_grp_route_wh[g].HA_discovery();
       device_grp_force_wh[g].HA_discovery();
     } else {
-      device_grp_boost[g].HA_unpublish();
+      tmp_boost.HA_unpublish();
       device_grp_route_wh[g].HA_unpublish();
       device_grp_force_wh[g].HA_unpublish();
     }
@@ -889,37 +856,62 @@ void HA_discover(){
     device_dimmer_save.HA_discovery();
 
     for (int g = 0; g < MAX_SSR_GROUPS; g++) {
+      char gid[16];
+      snprintf(gid, sizeof(gid), "group_%d", g + 1);
+      char oid[32];
+      char nbuf[48];
+      const char* gname = (g < config.num_groups && strlen(config.groups[g].name) > 0) ? config.groups[g].name : "Groupe";
+
       if (g < config.num_groups && config.groups[g].active) {
-        device_group_temp[g].HA_discovery();
-        device_group_power[g].HA_discovery();
-        device_group_power[g].sendInt(0);
-        device_group_route_wh[g].HA_discovery();
-        device_group_route_wh[g].sendInt(0);
-        device_group_force_wh[g].HA_discovery();
-        device_group_force_wh[g].sendInt(0);
-        device_group_boost[g].HA_discovery();
-        device_group_boost[g].sendInt(0);
+        {
+          HA tmp;
+          snprintf(nbuf, sizeof(nbuf), "%s Température", gname);
+          snprintf(oid, sizeof(oid), "%s_temp", gid);
+          tmp.Set_name(nbuf); tmp.Set_object_id(oid); tmp.Set_dev_cla("temperature");
+          tmp.Set_unit_of_meas("°C"); tmp.Set_stat_cla("measurement"); tmp.Set_retain_flag(true);
+          tmp.HA_discovery();
+        }
+        {
+          HA tmp;
+          snprintf(nbuf, sizeof(nbuf), "%s Puissance", gname);
+          snprintf(oid, sizeof(oid), "%s_power", gid);
+          tmp.Set_name(nbuf); tmp.Set_object_id(oid); tmp.Set_dev_cla("power");
+          tmp.Set_unit_of_meas("W"); tmp.Set_stat_cla("measurement"); tmp.Set_retain_flag(true);
+          tmp.HA_discovery(); tmp.sendInt(0);
+        }
+        {
+          HA tmp;
+          snprintf(nbuf, sizeof(nbuf), "%s Routage Wh", gname);
+          snprintf(oid, sizeof(oid), "%s_route_wh", gid);
+          tmp.Set_name(nbuf); tmp.Set_object_id(oid); tmp.Set_dev_cla("energy");
+          tmp.Set_unit_of_meas("Wh"); tmp.Set_stat_cla("total_increasing"); tmp.Set_retain_flag(true);
+          tmp.HA_discovery(); tmp.sendInt(0);
+        }
+        {
+          HA tmp;
+          snprintf(nbuf, sizeof(nbuf), "%s Forcé Wh", gname);
+          snprintf(oid, sizeof(oid), "%s_force_wh", gid);
+          tmp.Set_name(nbuf); tmp.Set_object_id(oid); tmp.Set_dev_cla("energy");
+          tmp.Set_unit_of_meas("Wh"); tmp.Set_stat_cla("total_increasing"); tmp.Set_retain_flag(true);
+          tmp.HA_discovery(); tmp.sendInt(0);
+        }
+        {
+          HA tmp;
+          snprintf(nbuf, sizeof(nbuf), "%s Boost", gname);
+          snprintf(oid, sizeof(oid), "%s_boost", gid);
+          tmp.Set_name(nbuf); tmp.Set_object_id(oid); tmp.Set_entity_type("switch"); tmp.Set_retain_flag(true);
+          tmp.HA_discovery(); tmp.sendInt(0);
+        }
       } else {
-        String gid = String("group_") + String(g + 1);
-        device_group_temp[g].Set_object_id(gid + "_temp");
-        device_group_temp[g].Set_entity_type("sensor");
-        device_group_temp[g].HA_unpublish();
-
-        device_group_power[g].Set_object_id(gid + "_power");
-        device_group_power[g].Set_entity_type("sensor");
-        device_group_power[g].HA_unpublish();
-
-        device_group_route_wh[g].Set_object_id(gid + "_route_wh");
-        device_group_route_wh[g].Set_entity_type("sensor");
-        device_group_route_wh[g].HA_unpublish();
-
-        device_group_force_wh[g].Set_object_id(gid + "_force_wh");
-        device_group_force_wh[g].Set_entity_type("sensor");
-        device_group_force_wh[g].HA_unpublish();
-
-        device_group_boost[g].Set_object_id(gid + "_boost");
-        device_group_boost[g].Set_entity_type("switch");
-        device_group_boost[g].HA_unpublish();
+        const char* suffixes[] = {"_temp", "_power", "_route_wh", "_force_wh", "_boost"};
+        const char* types[]    = {"sensor", "sensor", "sensor", "sensor", "switch"};
+        for (int k = 0; k < 5; k++) {
+          HA tmp;
+          snprintf(oid, sizeof(oid), "%s%s", gid, suffixes[k]);
+          tmp.Set_object_id(oid);
+          tmp.Set_entity_type(types[k]);
+          tmp.HA_unpublish();
+        }
       }
     }
   }

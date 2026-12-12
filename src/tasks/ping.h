@@ -19,9 +19,16 @@ extern WiFiClient domotic_client;
 
 
 void ping() {
-  // test du ping du site internet
+  if (!WiFi.isConnected()) {
+    return;
+  }
+  // test du ping du site internet (sans reboot sur coupure WAN)
+  WiFiClient ping_client;
   HTTPClient http;
-  http.begin(domotic_client, String(sysvar.pingurl),80, "/ping");
+  http.setTimeout(2000);
+  if (!http.begin(ping_client, String(sysvar.pingurl), 80, "/ping")) {
+    return;
+  }
   int httpCode = http.GET();
   if (httpCode > 0) {
     Serial.printf("[HTTP PING] GET... code: %d\n", httpCode);
@@ -32,12 +39,10 @@ void ping() {
   } else {
     Serial.printf("[HTTP PING] GET... failed, error: %s\n", http.errorToString(httpCode).c_str());
     sysvar.pingfail++;
-    if (sysvar.pingfail > 3 && sysvar.ping == true) {
-      Serial.print("[HTTP PING] connexion lost reboot ");
-      unified_dimmer.dimmer_off();
-      digitalWrite(outputPin, LOW);
-      delay(50);
-      ESP.restart();
+    if (sysvar.pingfail == 4 && sysvar.ping == true) {
+      Serial.println("[HTTP PING] Internet unreachable (no reboot)");
+      logging.Set_log_init("HTTP ping WAN KO (sans reboot)\r\n", true);
+      sysvar.ping = false;
     }
   }
   http.end();

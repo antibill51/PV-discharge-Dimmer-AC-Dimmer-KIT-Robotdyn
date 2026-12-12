@@ -188,6 +188,7 @@ void mqttdallas() {
       }
       is_dallas_present = 1;
       dallaspresent();
+      sensors.setWaitForConversion(false);
       sensors.requestTemperatures();
       devices_init(); // initialisation des devices HA
     }
@@ -221,8 +222,14 @@ float CheckTemperature(String label, DeviceAddress deviceAddress){ // NOSONAR
 // fonction pour relancer une détection de la dallas en cas de perte ou de non détection
 void restart_dallas() {
   if (deviceCount == 0 ) {
+    static unsigned long last_dallas_retry = 0;
+    if (last_dallas_retry != 0 && millis() - last_dallas_retry < 30000UL) {
+      return;
+    }
+    last_dallas_retry = millis();
     sensors.begin();
-    delay(DALLAS_TIMEOUT);
+    sensors.setWaitForConversion(false);
+    delay(100);
     deviceCount = sensors.getDeviceCount();
     if ( deviceCount > 0 )  {
       char buf_int[12];    // Pour les entiers
@@ -233,9 +240,7 @@ void restart_dallas() {
       devices_init(); // initialisation des devices HA
     }
 
-    if (!dallaspresent()) {
-      delay(3000);
-    }
+    dallaspresent();
   }
 }
 
@@ -270,6 +275,7 @@ bool dallaspresent () {
 
   //// recherche des adresses des sondes
   /// réglage de la préciion des sondes
+  sensors.setWaitForConversion(false);
   for (int i = 0; i < deviceCount; i++) {
     if (!sensors.getAddress(addr[i], i)) Serial.println("Unable to find address for Device " + String(i));
     else {

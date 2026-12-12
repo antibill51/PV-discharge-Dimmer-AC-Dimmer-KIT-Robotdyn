@@ -99,21 +99,9 @@ const String HA_status = String("homeassistant/status");
 auto command_save = String("Xlyric/sauvegarde/"+ node_id );
 
 void callback(char* topic, byte* payload, unsigned int length) {
-
-  auto arrivage = new char[length + 1];
-
-  for (unsigned int i=0; i<length; i++) {
-    arrivage[i] = (char)payload[i];
-  }
-  arrivage[length] = '\0';  // Ajouter le caractère nul à la fin
-
-  // debug
-  Serial.println("length : " + String(length));
-  Serial.println("topic : " + String(topic));
-  Serial.println("payload : " + String(arrivage));
-  String fixedpayload = ((String)arrivage).substring(0,length);
+  Serial.printf("MQTT [%s] (%u B)\n", topic, length);
   JsonDocument doc2;
-  deserializeJson(doc2, arrivage);
+  deserializeJson(doc2, (const char*)payload, length);
   /// @brief Enregistrement du dimmer sur MQTT pour récuperer les informations remontées par MQTT
   if (strcmp( topic, config.SubscribePV ) == 0 && doc2["power"].is<int>()) {
     int puissancemqtt = doc2["power"];
@@ -245,7 +233,8 @@ void callback(char* topic, byte* payload, unsigned int length) {
   // clear alarm & save
   if (strstr( topic, command_button.c_str() ) != nullptr) {
     Serial.println("MQTT command button "); 
-    Serial.print(fixedpayload);
+    Serial.write(payload, length);
+    Serial.println();
     if (doc2["reset_alarm"].is<int>()) {
         logging.Set_log_init(Clear_alarm_temp,true);
         sysvar.security = false;
@@ -315,10 +304,14 @@ void callback(char* topic, byte* payload, unsigned int length) {
   }
 
   if (strcmp( topic, HA_status.c_str() ) == 0) {
+    char status_buf[32];
+    size_t slen = length < sizeof(status_buf) - 1 ? length : sizeof(status_buf) - 1;
+    memcpy(status_buf, payload, slen);
+    status_buf[slen] = '\0';
     logging.Set_log_init("MQTT HA_status ",true);
-    logging.Set_log_init(fixedpayload.c_str());
+    logging.Set_log_init(status_buf);
     logging.Set_log_init("\r\n");
-    if (strcmp( fixedpayload.c_str(), "online" ) == 0) {
+    if (strcmp( status_buf, "online" ) == 0) {
       logging.Set_log_init("MQTT resend HA discovery \r\n",true);
       HA_discover();
       logging.Set_log_init("MQTT resend all values \r\n",true);
@@ -374,7 +367,6 @@ void callback(char* topic, byte* payload, unsigned int length) {
     }
   }
   
-  delete[] arrivage;
   return;
 }
 
@@ -429,9 +421,13 @@ void child_communication(int delest_power, bool equal = false){
     baseurl.concat(String(tmp_puissance_dispo));
   }
 
-  http.begin(domotic_client,config.child,80,baseurl);
-  http.GET();
-  http.end();
+  WiFiClient child_client;
+  HTTPClient child_http;
+  child_http.setTimeout(2000);
+  if (child_http.begin(child_client, config.child, 80, baseurl)) {
+    child_http.GET();
+    child_http.end();
+  }
 }
 
 
@@ -439,11 +435,10 @@ void child_communication(int delest_power, bool equal = false){
 
 void connect_and_subscribe() {
     if (!client.connected() && WiFi.isConnected()) {
-      Serial.print("Attempting MQTT connection...\n");
       connectToMqtt();
     }
 
-    if (mqttConnected) {
+    if (mqttConnected && client.connected()) {
       int instant_power = sysvar.puissance;
       /// correction 19/04 valeur remonté au dessus du max conf
       Mqtt_send_DOMOTICZ(String(config.IDX), String (sysvar.puissance * config.charge/100));
@@ -472,11 +467,17 @@ void connectToMqtt() {
     return;
   }
 
+  static unsigned long last_mqtt_attempt = 0;
+  unsigned long now = millis();
+  if (last_mqtt_attempt != 0 && (now - last_mqtt_attempt) < 10000UL) {
+    return;
+  }
+  last_mqtt_attempt = now ? now : 1;
+
   DEBUG_PRINTLN(Connecting_MQTT);
   char temp_buffer[128]; // Ajustez la taille en fonction de la longueur maximale attendue
   snprintf(temp_buffer, sizeof(temp_buffer), "%s%s \r\n", Connecting_MQTT, config.say_my_name);
   logging.Set_log_init(temp_buffer);
-  delay(500); // pour laisser le temps de se connecter au wifi ou ne pas spam le serveur
   
   // PROTECTION : Vérifiez que hostname est valide
   if (strlen(config.hostname) == 0) { // NOSONAR

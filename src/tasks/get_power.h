@@ -14,15 +14,20 @@ extern HTTPClient http;
 
 void get_dimmer_child_power (){
   // récupération de la puissance du dimmer enfant en http
-  if (!strcmp(config.mode, "off") == 0) {
+  if (!strcmp(config.mode, "off") == 0 && WiFi.isConnected()) {
+    WiFiClient child_client;
+    HTTPClient child_http;
+    child_http.setTimeout(2000);
+    if (!child_http.begin(child_client, String(config.child), 80, "/state")) {
+      sysvar.puissance_cumul = 0;
+      return;
+    }
 
-    http.begin(domotic_client, String(config.child),80,"/state");
+    int httpResponseCode = child_http.GET();
+    String dimmerstate = (httpResponseCode == 200) ? child_http.getString() : "";
+    child_http.end();
 
-    int httpResponseCode = http.GET();
-    String dimmerstate = http.getString();
-    http.end();
-
-    if (httpResponseCode==200) {
+    if (httpResponseCode == 200) {
       JsonDocument doc;
       deserializeJson(doc, dimmerstate);
       sysvar.puissance_cumul = doc["Ptotal"];

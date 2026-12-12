@@ -95,6 +95,20 @@ bool checkAuth(AsyncWebServerRequest *request);
 extern Logs Logging;
 extern String devAddrNames[MAX_DALLAS];
 extern bool otaRequested;
+extern volatile uint16_t pendingHaSyncFlags;
+
+enum PendingHaFlags : uint16_t {
+  HA_SYNC_DISCOVER  = 1 << 0,
+  HA_SYNC_BOOST     = 1 << 1,
+  HA_SYNC_MAXTEMP   = 1 << 2,
+  HA_SYNC_STARTPOW  = 1 << 3,
+  HA_SYNC_MINPOW    = 1 << 4,
+  HA_SYNC_MAXPOW    = 1 << 5,
+  HA_SYNC_CHILDMODE = 1 << 6,
+  HA_SYNC_ONOFF     = 1 << 7,
+  HA_SYNC_RELAY1    = 1 << 8,
+  HA_SYNC_RELAY2    = 1 << 9,
+};
 
 #ifdef SSR_ZC
 extern SSR_BURST ssr_burst;
@@ -380,10 +394,8 @@ void call_pages() {
     } else {
       boost(); // comportement legacy: simple appel
     }
-    // publication MQTT pour synchroniser HA immédiatement
-    device_dimmer_boost.sendInt(programme_marche_forcee.run ? 1 : 0);
-    device_boost_temp.sendInt(programme_marche_forcee.run ? programme_marche_forcee.temperature : 0);
-    device_boost_duration.sendInt(0);
+    // publication MQTT différée vers loop() (évite la réentrance PubSubClient dans AsyncTCP)
+    pendingHaSyncFlags |= HA_SYNC_BOOST;
 
     // construire le JSON de réponse avec les champs attendus par le frontend
     JsonDocument doc;
@@ -647,7 +659,7 @@ void call_pages() {
       config.num_groups++;
     }
     config.saveConfiguration();
-    HA_discover();
+    pendingHaSyncFlags |= HA_SYNC_DISCOVER;
     request->send(200, "application/json", "{\"ok\":true}");
   });
 
@@ -715,7 +727,7 @@ void call_pages() {
     if (has("idxtemp")) { config.IDXTemp = val("idxtemp").toInt(); }
     if (has("maxtemp")) {
       config.maxtemp = val("maxtemp").toInt();
-      if (!AP && mqtt_config.mqtt) { device_dimmer_maxtemp.sendInt(config.maxtemp);}
+      if (!AP && mqtt_config.mqtt) { pendingHaSyncFlags |= HA_SYNC_MAXTEMP; }
     }
     if (has("mintemp")) {
       config.mintemp = val("mintemp").toInt();
@@ -743,29 +755,29 @@ void call_pages() {
     if (has("startingpow")) {
       config.startingpow = val("startingpow").toInt();
       if (!AP && mqtt_config.mqtt) {
-        device_dimmer_starting_pow.sendInt(config.startingpow);
+        pendingHaSyncFlags |= HA_SYNC_STARTPOW;
       }
     }
     if (has("minpow")) {
       config.minpow = val("minpow").toInt();
-      if (!AP && mqtt_config.mqtt) { device_dimmer_minpow.sendInt(config.minpow); }
+      if (!AP && mqtt_config.mqtt) { pendingHaSyncFlags |= HA_SYNC_MINPOW; }
     }
     if (has("maxpow")) {
       config.maxpow = val("maxpow").toInt();
-      if (!AP && mqtt_config.mqtt) { device_dimmer_maxpow.sendInt(config.maxpow); }
+      if (!AP && mqtt_config.mqtt) { pendingHaSyncFlags |= HA_SYNC_MAXPOW; }
     }
 
     if (has("child")) { val("child").toCharArray(config.child,64); }
     if (has("mode")) {
       val("mode").toCharArray(config.mode,10);
-      if (!AP && mqtt_config.mqtt) { device_dimmer_child_mode.send(config.mode); }
+      if (!AP && mqtt_config.mqtt) { pendingHaSyncFlags |= HA_SYNC_CHILDMODE; }
     }
 
     if (has("dimmername")) {
-      val("dimmername").toCharArray(config.say_my_name,100);
+      val("dimmername").toCharArray(config.say_my_name, sizeof(config.say_my_name));
       String temp_dimmer_name = replaceSpacesWithHyphens(config.say_my_name);
       // copie du nom du dimmer dans le nom de l'entité
-      temp_dimmer_name.toCharArray(config.say_my_name,100);
+      temp_dimmer_name.toCharArray(config.say_my_name, sizeof(config.say_my_name));
     }
     if (has("SubscribePV")) {
       val("SubscribePV").toCharArray(
@@ -778,7 +790,7 @@ void call_pages() {
     if (has("dimmer_on_off")) {
       String v = val("dimmer_on_off");
       config.dimmer_on_off = (v == "1" || v == "true");
-      if (!AP && mqtt_config.mqtt) { device_dimmer_on_off.sendInt(config.dimmer_on_off);}
+      if (!AP && mqtt_config.mqtt) { pendingHaSyncFlags |= HA_SYNC_ONOFF; }
     }
     if (has("dimmer_on_off_start")) {
       // état au démarrage uniquement : ne touche pas à l'état courant ni au MQTT
@@ -829,7 +841,7 @@ void call_pages() {
       char str[8];  // NOSONAR
       itoa( relaystate, str, 10 );
       request->send(200, "application/json", str );
-      if (!AP && mqtt_config.mqtt) { device_relay1.sendInt(relaystate);}
+      if (!AP && mqtt_config.mqtt) { pendingHaSyncFlags |= HA_SYNC_RELAY1; }
       return;
     }
   #endif
@@ -843,7 +855,7 @@ void call_pages() {
       char str[8];  // NOSONAR
       itoa( relaystate, str, 10 );
       request->send(200, "application/json", str );
-      if (!AP && mqtt_config.mqtt) { device_relay2.sendInt(relaystate);}
+      if (!AP && mqtt_config.mqtt) { pendingHaSyncFlags |= HA_SYNC_RELAY2; }
       return;
     }
   #endif
