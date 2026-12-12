@@ -66,6 +66,7 @@ extern bool alerte;
 // extern byte security; // sécurité
 extern Logs logging;
 extern String devAddrNames[MAX_DALLAS];
+extern WiFiClient espClient;
 extern PubSubClient client;
 
 
@@ -490,6 +491,8 @@ void connectToMqtt() {
   client.setCallback(callback);
   client.setKeepAlive(120);
   client.setBufferSize(1024);
+  espClient.setTimeout(2000);
+  client.setSocketTimeout(2);
   client.connect(config.say_my_name, mqtt_config.username, mqtt_config.password, arrayWill, 1, true, "offline");
 
   // affig en debug l'état de client.connected

@@ -472,8 +472,7 @@ void setup() {
   // chargement des conf de minuteries
   Serial.println(F("Loading minuterie \r\n"));
   programme.set_name("/dimmer");
-  programme.loadProgramme();
-  programme.saveProgramme();
+  if (!programme.loadProgramme()) { programme.saveProgramme(); }
 
   programme_marche_forcee.set_name("/marche_forcee");
   for (uint8_t i = 0; i < MAX_SSR_GROUPS - 1; i++) {
@@ -487,12 +486,10 @@ void setup() {
 
 #ifdef RELAY1
   programme_relay1.set_name("/relay1");
-  programme_relay1.loadProgramme();
-  programme_relay1.saveProgramme();
+  if (!programme_relay1.loadProgramme()) { programme_relay1.saveProgramme(); }
 
   programme_relay2.set_name("/relay2");
-  programme_relay2.loadProgramme();
-  programme_relay2.saveProgramme();
+  if (!programme_relay2.loadProgramme()) { programme_relay2.saveProgramme(); }
 #endif
   //***********************************
   //************* Setup - Connexion Wifi
@@ -549,6 +546,11 @@ void setup() {
   oled.wait_for_wifi(1);
   #endif
   WiFi.setAutoReconnect(true);
+  #if defined(ESP8266)
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);
+  #elif defined(ESP32)
+  WiFi.setSleep(false);
+  #endif
   /// restart si la configuration OP static est différente ip affectée suite changement ip Autoconf
   if ( !strcmp(wifi_config_fixe.static_ip, "" ) == 0 )  {
     char IP[] = "xxx.xxx.xxx.xxx";       // NOSONAR
