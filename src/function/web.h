@@ -247,9 +247,7 @@ void call_pages() {
         if (sysvar.change == 0) {
           sysvar.change=1;
         }
-        JsonDocument doc;
-        fillStateJson(doc);
-        sendJsonDoc(request, doc);
+        request->send(200, "text/plain", "OK");
       }
 
       else if (request->hasParam(PARAM_INPUT_2)) {
@@ -258,9 +256,7 @@ void call_pages() {
         snprintf(temp_buffer, sizeof(temp_buffer),  "%s %dW\r\n",HTTP_power_at, config.startingpow);
         logging.Set_log_init(temp_buffer);
         sysvar.change=1;
-        JsonDocument doc;
-        fillStateJson(doc);
-        sendJsonDoc(request, doc);
+        request->send(200, "text/plain", "OK");
       }
 
       else  {
