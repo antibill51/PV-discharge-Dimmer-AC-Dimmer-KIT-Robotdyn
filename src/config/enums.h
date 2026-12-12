@@ -47,17 +47,26 @@ public: void Set_log_init(const char* setter, bool logtime = false) {
 
         size_t setterLength = strlen(setter); // NOSONAR
         size_t logInitLength = strlen(log_init); // NOSONAR
-        size_t logUptimeLength = strlen(loguptime()); // NOSONAR
         size_t maxLength = LOG_MAX_STRING_LENGTH - 1; // Toujours laisser de la place pour le '\0'
 
+        bool is_protocol = (strcmp(setter, "197}11}1") == 0 || strcmp(setter, "}1") == 0);
+        bool is_newline_only = (setterLength == 0 || setter[0] == '\r' || setter[0] == '\n');
+        bool at_line_start = (logInitLength > 0 && log_init[logInitLength - 1] == '\n') ||
+                             (logInitLength == 8 && strcmp(log_init, "197}11}1") == 0);
+        bool ntp_synced = (time(nullptr) >= 1700000000);
+        bool add_time = ntp_synced && !is_protocol && (logtime || (!is_newline_only && at_line_start));
+
+        const char* stamp = add_time ? loguptime() : "";
+        size_t stampLen = add_time ? strlen(stamp) : 0;
+
         // Vérifier si la taille totale dépasse la capacité
-        if (setterLength + logInitLength >= maxLength) {
+        if (setterLength + logInitLength + stampLen >= maxLength) {
           reset_log_init();
         } else {
-          // Ajouter l'uptime en premier si nécessaire
-          if (logtime && (logInitLength + logUptimeLength < maxLength)) {
-            strncat(log_init, loguptime(), maxLength - logInitLength - 1); // NOSONAR
-            logInitLength += logUptimeLength;
+          // Ajouter l'heure en début de ligne si NTP synchronisé
+          if (add_time && (logInitLength + stampLen < maxLength)) {
+            strncat(log_init, stamp, maxLength - logInitLength - 1); // NOSONAR
+            logInitLength += stampLen;
           }
 
           // Ajouter le setter
@@ -91,9 +100,9 @@ public: void Set_log_init(const char* setter, bool logtime = false) {
     time_t maintenant;
     time(&maintenant);
     if (day) {
-      strftime(uptime_stamp, sizeof(uptime_stamp), "%d/%m/%Y %H:%M:%S\t ", localtime(&maintenant));
+      strftime(uptime_stamp, sizeof(uptime_stamp), "%d/%m/%Y %H:%M:%S ", localtime(&maintenant));
     } else {
-      strftime(uptime_stamp, sizeof(uptime_stamp), "%H:%M:%S\t ", localtime(&maintenant));
+      strftime(uptime_stamp, sizeof(uptime_stamp), "%H:%M:%S ", localtime(&maintenant));
     }
     return uptime_stamp;
   }

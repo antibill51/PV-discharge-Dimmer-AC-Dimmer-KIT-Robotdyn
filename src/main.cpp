@@ -783,9 +783,8 @@ void setup() {
 
   DEBUG_PRINTLN(ESP.getFreeHeap());
 
-  /// affichage de l'heure  GMT +1 dans la log
+  /// affichage de fin de démarrage (horodaté automatiquement dès synchro NTP)
   logging.Set_log_init(End_Start);
-  logging.Set_log_init("",true);
   logging.Set_log_init("\r\n");
  
   programme_marche_forcee.temperature = config.maxtemp;
