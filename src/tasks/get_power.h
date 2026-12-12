@@ -8,9 +8,6 @@
 extern System sysvar;
 extern Config config;
 
-extern WiFiClient domotic_client;
-extern HTTPClient http;
-
 
 void get_dimmer_child_power (){
   // récupération de la puissance du dimmer enfant en http

@@ -35,11 +35,7 @@ extern Programme programme_grp[MAX_SSR_GROUPS - 1];
 extern Programme boost_grp[MAX_SSR_GROUPS - 1];
 extern gestion_puissance unified_dimmer;
 
-extern DNSServer dns;
-
 AsyncWebServer server(80);
-
-AsyncWiFiManager wifiManager(&server,&dns);
 
 
 
@@ -325,7 +321,7 @@ void call_pages() {
   server.on("/resetwifi", HTTP_ANY, [](AsyncWebServerRequest *request){
     if (!checkAuth(request)) return;
     request->send(200, "text/plain", "Resetting Wifi and reboot");
-    wifiManager.resetSettings();
+    WiFi.disconnect(true);
     config.restart = true;
   });
 
@@ -426,7 +422,12 @@ void call_pages() {
 
 /// service OTA pour vérifier la version du firmware
     server.on("/otacheck", HTTP_GET, [](AsyncWebServerRequest *request) {
+      if (!WiFi.isConnected()) {
+        request->send(503, "application/json", "{\"error\":\"no wifi\"}");
+        return;
+      }
       HTTPClient http;
+      http.setTimeout(2000);
       #ifdef ARDUINO_ARCH_ESP8266
         WiFiClient client;
         http.begin(client, OTA_JSON);

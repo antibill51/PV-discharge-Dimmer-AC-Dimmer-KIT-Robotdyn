@@ -22,8 +22,6 @@
 
 extern Config config;
 extern System sysvar;
-extern HTTPClient http;
-extern WiFiClient domotic_client;
 extern bool mqttConnected;
 extern HA device_dimmer_child_mode;
 extern HA device_dimmer_alternate_ssr;
@@ -78,7 +76,6 @@ void recreate_topic();
 void handleRelay(const JsonDocument& doc, const char* relayKey, int relayPin, const char* relayName, HA& device,bool invert);
 void handleNumberParameter(const JsonDocument& doc, const char* key, int& configParam, const char* logMessage, HA& device);
 
-char buffer[1024];// NOSONAR
 /// @brief Enregistrement du dimmer sur MQTT pour récuperer les informations remonté par MQTT
 /// @param topic
 /// @param message
@@ -298,9 +295,9 @@ void callback(char* topic, byte* payload, unsigned int length) {
     strlcpy(config.SubscribePV, doc2["SubscribePV"], sizeof(config.SubscribePV));
     strlcpy(config.SubscribeTEMP, doc2["SubscribeTEMP"], sizeof(config.SubscribeTEMP));
     Serial.println("sauvegarde conf mqtt ");
-    serializeJson(doc2, buffer);
     Serial.println(config.hostname);
-    Serial.println(buffer);
+    serializeJson(doc2, Serial);
+    Serial.println();
   }
 
   if (strcmp( topic, HA_status.c_str() ) == 0) {

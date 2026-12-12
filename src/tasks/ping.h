@@ -15,7 +15,6 @@
 #endif
 
 extern System sysvar;
-extern WiFiClient domotic_client;
 
 
 void ping() {

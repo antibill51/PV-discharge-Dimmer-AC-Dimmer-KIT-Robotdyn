@@ -181,15 +181,11 @@ Scheduler runner;
 //************* Gestion du serveur WEB
 //***********************************
 // Create AsyncWebServer object on port 80
-WiFiClient domotic_client;
-
 WiFiClient espClient;
 PubSubClient client(espClient);
 
 bool mqttConnected = false;
 
-DNSServer dns;
-HTTPClient http;
 bool shouldSaveConfig = false;
 Wifi_struct wifi_config_fixe;
 
@@ -504,7 +500,10 @@ void setup() {
   Serial.print("start Wifiautoconnect");
   logging.Set_log_init(Start_Wifiautoconnect);
 
-  // préparation  configuration IP fixe
+  // préparation  configuration IP fixe (wifiManager & dns locaux à setup() pour libérer la RAM après boot)
+  {
+  DNSServer dns;
+  AsyncWiFiManager wifiManager(&server, &dns);
   AsyncWiFiManagerParameter custom_IP_Address("server", "IP", wifi_config_fixe.static_ip, 16);
   wifiManager.addParameter(&custom_IP_Address);
   AsyncWiFiManagerParameter custom_IP_mask("mask", "mask", wifi_config_fixe.static_sn, 16);
@@ -536,6 +535,7 @@ void setup() {
   strcpy(wifi_config_fixe.static_ip, custom_IP_Address.getValue());
   strcpy(wifi_config_fixe.static_sn, custom_IP_mask.getValue());
   strcpy(wifi_config_fixe.static_gw, custom_IP_gateway.getValue());
+  }
 
   DEBUG_PRINTLN("static adress: " + String(wifi_config_fixe.static_ip) + " mask: " + String(
                   wifi_config_fixe.static_sn) + " GW: " + String(wifi_config_fixe.static_gw));
@@ -616,6 +616,21 @@ void setup() {
   //***********************************
   ElegantOTA.begin(&server);      // Start ElegantOTA
   ElegantOTA.setAutoReboot(true);
+  ElegantOTA.onStart([]() {
+    Serial.println(F("OTA start: stopping dimmer & ZC IRQ"));
+    unified_dimmer.set_power(0);
+    unified_dimmer.dimmer_off();
+    digitalWrite(outputPin, LOW);
+    #ifdef outputPin2
+    digitalWrite(outputPin2, LOW);
+    #endif
+    #ifdef outputPin3
+    digitalWrite(outputPin3, LOW);
+    #endif
+    #ifdef ROBOTDYN
+    detachInterrupt(digitalPinToInterrupt(zerocross));
+    #endif
+  });
   //***********************************
   //************* Setup - Web pages
   //***********************************
@@ -1353,8 +1368,7 @@ void loop() {
     }
   }
   
-  delay(100); 
-   // 24/01/2023 changement 500 à 100ms pour plus de réactivité 
+  delay(20);
 }
 
 ///////////////

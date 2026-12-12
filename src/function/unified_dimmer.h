@@ -18,7 +18,6 @@ extern dimmerLamp dimmer3;
 struct gestion_puissance {
 private: 
         unsigned long last_time = millis();
-        char temp_buffer[128];
 
 public: float power;
 
@@ -148,6 +147,7 @@ public: float power;
       else { dimmer3.setPower(dimmer3_pwr); }
     }
     #endif
+    char temp_buffer[64];
     snprintf(temp_buffer, sizeof(temp_buffer),
              "dimmer 1: %d%%, dimmer 2: %d%%, dimmer 3: %d%%\r\n",
              dimmer1_pwr, dimmer2_pwr, dimmer3_pwr);

@@ -18,14 +18,14 @@ struct HA
 {
 private: static constexpr int MQTT_INTERVAL = 60;
   /* MQTT */
-private: String name="none";
-public: void Set_name(String setter) {
-    name=setter;
+private: const char* name = "none";
+public: void Set_name(const char* setter) {
+    name = setter ? setter : "none";
   }
 
-private: String object_id;
-public: void Set_object_id(String setter) {
-    object_id=setter;
+private: const char* object_id = "";
+public: void Set_object_id(const char* setter) {
+    object_id = setter ? setter : "";
   }
 
 private: const char* dev_cla = "";
@@ -100,67 +100,61 @@ public: void Set_expire_after(bool setter) {
 
 private: String HA_sensor_type() {
     String node_id = get_node_id();
-    String topic = String("homeassistant/") + entity_type + "/" + node_id + "/";
-    String topic_Xlyric = "Xlyric/"+ node_id +"/";
+    String topic_Xlyric = String(F("Xlyric/")) + node_id + "/";
     String info;
-    String dev_cla_str = "";
+    String dev_cla_str;
     if (strlen(dev_cla) > 0) {
-      dev_cla_str = String("\"dev_cla\": \"") + dev_cla + "\",";
+      dev_cla_str = String(F("\"dev_cla\": \"")) + dev_cla + F("\",");
     }
     if (strcmp(entity_type, "sensor") == 0) {
-      String unit_str = "";
+      String unit_str;
       if (strlen(unit_of_meas) > 0) {
-        unit_str = String("\"unit_of_meas\": \"") + unit_of_meas + "\",";
+        unit_str = String(F("\"unit_of_meas\": \"")) + unit_of_meas + F("\",");
       }
-      String stat_cla_str = "";
+      String stat_cla_str;
       if (strlen(stat_cla) > 0) {
-        stat_cla_str = String("\"stat_cla\": \"") + stat_cla + "\",";
+        stat_cla_str = String(F("\"stat_cla\": \"")) + stat_cla + F("\",");
       }
       info = dev_cla_str +
              unit_str +
              stat_cla_str +
-             "\"value_template\": \"{{ value_json." + object_id + " }}\",";
+             F("\"value_template\": \"{{ value_json.") + object_id + F(" }}\",");
     }
     else if (strcmp(entity_type, "switch") == 0) {
-      info = R"(
-          "value_template": "{{ value_json.)" + object_id + R"( }}",
-          "payload_on": "{ \")" + object_id + R"(\" : 1 }",
-          "payload_off": "{ \")" + object_id + R"(\" : 0 }",
-          "stat_on": 1,
-          "stat_off": 0,
-          "qos": 1,
-          "command_topic": ")" + topic_Xlyric + R"(command/)" + entity_type + R"(/)" + object_id + R"(",
-          )";
+      info = String(F("\"value_template\": \"{{ value_json.")) + object_id +
+             F(" }}\",\"payload_on\": \"{ \\\"") + object_id +
+             F("\\\" : 1 }\",\"payload_off\": \"{ \\\"") + object_id +
+             F("\\\" : 0 }\",\"stat_on\": 1,\"stat_off\": 0,\"qos\": 1,\"command_topic\": \"") +
+             topic_Xlyric + F("command/") + entity_type + "/" + object_id + F("\",");
     }
     else if (strcmp(entity_type, "number") == 0) {
-      String unit_str = "";
+      String unit_str;
       if (strlen(unit_of_meas) > 0) {
-        unit_str = String("\"unit_of_meas\": \"") + unit_of_meas + "\",";
+        unit_str = String(F("\"unit_of_meas\": \"")) + unit_of_meas + F("\",");
       }
       info = dev_cla_str +
              unit_str +
-             "\"val_tpl\": \"{{ value_json."+ object_id +" }}\","
-             "\"cmd_t\": \""+ topic_Xlyric + "command/" +  entity_type + "/" + object_id + "\","
-             "\"cmd_tpl\": \"{ \\\""+object_id+"\\\" : {{ value }} } \","
-             "\"max\": \""+max+"\","
-             "\"min\": \""+min+"\","
-             "\"step\": \""+step+"\",";
+             F("\"val_tpl\": \"{{ value_json.") + object_id + F(" }}\",") +
+             F("\"cmd_t\": \"") + topic_Xlyric + F("command/") + entity_type + "/" + object_id + F("\",") +
+             F("\"cmd_tpl\": \"{ \\\"") + object_id + F("\\\" : {{ value }} } \",") +
+             F("\"max\": \"") + max + F("\",") +
+             F("\"min\": \"") + min + F("\",") +
+             F("\"step\": \"") + step + F("\",");
     }
     else if (strcmp(entity_type, "select") == 0) {
-      info = "\"val_tpl\": \"{{ value_json."+ object_id +" }}\","
-             "\"cmd_t\": \""+ topic_Xlyric + "command/" +  entity_type + "/" + object_id + "\","
-             "\"cmd_tpl\": \"{ \\\""+object_id+"\\\" : \\\"{{ value }}\\\" } \","
-             "\"options\": ["+ entity_option + "],";
+      info = String(F("\"val_tpl\": \"{{ value_json.")) + object_id + F(" }}\",") +
+             F("\"cmd_t\": \"") + topic_Xlyric + F("command/") + entity_type + "/" + object_id + F("\",") +
+             F("\"cmd_tpl\": \"{ \\\"") + object_id + F("\\\" : \\\"{{ value }}\\\" } \",") +
+             F("\"options\": [") + entity_option + F("],");
     }
     else if (strcmp(entity_type, "binary_sensor") == 0) {
       info = dev_cla_str +
-             "\"pl_on\":\"true\","
-             "\"pl_off\":\"false\","
-             "\"val_tpl\": \"{{ 'true' if (value_json."+ object_id +" | string | lower in ['true', '1']) else 'false' }}\",";
+             F("\"pl_on\":\"true\",\"pl_off\":\"false\",\"val_tpl\": \"{{ 'true' if (value_json.") +
+             object_id + F(" | string | lower in ['true', '1']) else 'false' }}\",");
     }
     else if (strcmp(entity_type, "button") == 0) {
-      info = "\"cmd_t\": \""+ topic_Xlyric + "command/" +  entity_type + "/" + object_id + "\","
-             "\"pl_prs\": \"{ \\\""+object_id+"\\\" : 1  } \",";
+      info = String(F("\"cmd_t\": \"")) + topic_Xlyric + F("command/") + entity_type + "/" + object_id + F("\",") +
+             F("\"pl_prs\": \"{ \\\"") + object_id + F("\\\" : 1  } \",");
     }
     return info;
   }
@@ -195,35 +189,27 @@ public:
   }
 
     String HA_device_declare() {
-      String node_id = get_node_id();
-      // Préparer l'IP en string
+      char node_id_buf[40];
+      get_node_id_buf(node_id_buf, sizeof(node_id_buf));
       String IPaddress = WiFi.localIP().toString();
 
-      // Buffer suffisamment grand pour le JSON
-      char info[512];
-
-      snprintf(info, sizeof(info),
-        R"(
-          "dev": {
-            "ids": "%s",
-            "name": "%s",
-            "sw": "Dimmer %s",
-            "mdl": "ESP8266 %s",
-            "mf": "Cyril Poissonnier",
-            "cu": "http://%s"
-          }
-        )",
-        node_id.c_str(), node_id.c_str(), VERSION, IPaddress.c_str(), IPaddress.c_str());
+      char info[320];
+      snprintf_P(info, sizeof(info),
+        PSTR("\"dev\":{\"ids\":\"%s\",\"name\":\"%s\",\"sw\":\"Dimmer %s\",\"mdl\":\"ESP8266 %s\",\"mf\":\"Cyril Poissonnier\",\"cu\":\"http://%s\"}"),
+        node_id_buf, node_id_buf, VERSION, IPaddress.c_str(), IPaddress.c_str());
 
       return String(info);
     }
 
 
 public: void HA_unpublish(){
-    if (!client.connected() || object_id.length() == 0 || !entity_type || strlen(entity_type) == 0) return;
-    String topic = String("homeassistant/") + entity_type + "/" + get_node_id() + "/" + object_id + "/config";
+    if (!client.connected() || !object_id || strlen(object_id) == 0 || !entity_type || strlen(entity_type) == 0) return;
+    char node_id_buf[40];
+    get_node_id_buf(node_id_buf, sizeof(node_id_buf));
+    char topic[128];
+    snprintf_P(topic, sizeof(topic), PSTR("homeassistant/%s/%s/%s/config"), entity_type, node_id_buf, object_id);
     sysvar.wait_unlock_mqtt();
-    client.publish(topic.c_str(), "", true);
+    client.publish(topic, "", true);
     client.loop();
     delay(5);
 }
@@ -231,39 +217,35 @@ public: void HA_unpublish(){
 public: void HA_discovery(){
 
     // protection contre les variables non définies
-    if (name == "none") {return; }
+    if (!name || strcmp(name, "none") == 0) { return; }
 
     String node_id = get_node_id();
-    String node_mac = get_node_mac();
 
-    String icon_str = (strlen(icon) > 0) ? (String("\"ic\": \"") + icon + "\",") : "";
-    String entity_cat_str = (strlen(entity_category) > 0) ? (String("\"entity_category\": \"") + entity_category + "\",") : "";
-    String retain_str = retain ? "\"ret\":true," : "";
-    String expire_str = expire_after ? (String("\"exp_aft\": \"") + String(MQTT_INTERVAL) + "\", ") : "";
+    String icon_str = (strlen(icon) > 0) ? (String(F("\"ic\": \"")) + icon + F("\",")) : "";
+    String entity_cat_str = (strlen(entity_category) > 0) ? (String(F("\"entity_category\": \"")) + entity_category + F("\",")) : "";
+    String retain_str = retain ? String(F("\"ret\":true,")) : "";
+    String expire_str = expire_after ? (String(F("\"exp_aft\": \"")) + String(MQTT_INTERVAL) + F("\", ")) : "";
 
-    String topic = String("homeassistant/") + entity_type + "/" + node_id + "/";
-    String topic_Xlyric = "Xlyric/"+ node_id +"/";
+    String topic = String(F("homeassistant/")) + entity_type + "/" + node_id + "/";
+    String topic_Xlyric = String(F("Xlyric/")) + node_id + "/";
 
-    String device = R"(
-      {
-        "name": ")" + name + R"(",
-        "obj_id": ")" + node_id + "-" + object_id + R"(",
-        "uniq_id": ")" + node_id + "-" + object_id + R"(",
-        "stat_t": ")" + topic_Xlyric + "sensors/" + object_id + "/state" + R"(",
-        "avty_t": ")" + topic_Xlyric + "status\","
+    String device = String(F("{\"name\": \"")) + name +
+                    F("\",\"obj_id\": \"") + node_id + "-" + object_id +
+                    F("\",\"uniq_id\": \"") + node_id + "-" + object_id +
+                    F("\",\"stat_t\": \"") + topic_Xlyric + F("sensors/") + object_id + F("/state") +
+                    F("\",\"avty_t\": \"") + topic_Xlyric + F("status\",")
                     + HA_sensor_type()
                     + entity_cat_str
                     + icon_str
                     + retain_str
                     + expire_str
-                    + HA_device_declare() +
-                    "}";
+                    + HA_device_declare() + "}";
 
     if (!client.connected()) {
       return;
     }
     sysvar.wait_unlock_mqtt();
-    String full_topic = (object_id.length() != 0) ? (topic + object_id + "/config") : (topic + "config");
+    String full_topic = (object_id && strlen(object_id) != 0) ? (topic + object_id + F("/config")) : (topic + F("config"));
     if (!client.publish(full_topic.c_str(), device.c_str(), true)) {  // déclaration autoconf dimmer
       client.disconnect();
       return;
@@ -280,12 +262,12 @@ public: void HA_discovery(){
             char node_id_buf[40];
             get_node_id_buf(node_id_buf, sizeof(node_id_buf));
             char topic[100];
-            snprintf(topic, sizeof(topic), "Xlyric/%s/sensors/%s/state", 
-                    node_id_buf, object_id.c_str());
+            snprintf_P(topic, sizeof(topic), PSTR("Xlyric/%s/sensors/%s/state"), 
+                    node_id_buf, object_id);
             
             char message[150];
-            snprintf(message, sizeof(message), "{ \"%s\" : \"%s\" }", 
-                    object_id.c_str(), value);
+            snprintf_P(message, sizeof(message), PSTR("{ \"%s\" : \"%s\" }"), 
+                    object_id, value);
             
             sysvar.wait_unlock_mqtt();
             client.publish(topic, message, retain_flag);
@@ -411,9 +393,13 @@ void devices_init(){
   device_dimmer_total_power.Set_entity_type("sensor");
   device_dimmer_total_power.Set_retain_flag(true);
 
-  for (int i = 0; i < deviceCount; i++) {
-    device_temp[i].Set_name("Température" + String(i+1) );
-    device_temp[i].Set_object_id("temperature_"+ devAddrNames[i]);
+  static char ha_temp_names[MAX_DALLAS][16];
+  static char ha_temp_oids[MAX_DALLAS][32];
+  for (int i = 0; i < deviceCount && i < MAX_DALLAS; i++) {
+    snprintf(ha_temp_names[i], sizeof(ha_temp_names[i]), "Température%d", i + 1);
+    snprintf(ha_temp_oids[i], sizeof(ha_temp_oids[i]), "temperature_%s", devAddrNames[i].c_str());
+    device_temp[i].Set_name(ha_temp_names[i]);
+    device_temp[i].Set_object_id(ha_temp_oids[i]);
     device_temp[i].Set_unit_of_meas("°C");
     device_temp[i].Set_stat_cla("measurement");
     device_temp[i].Set_dev_cla("temperature");
@@ -742,6 +728,10 @@ void HA_discover(){
     device_dimmer_boost.HA_unpublish();
   }
 
+  static char ha_grp_route_names[MAX_SSR_GROUPS][36];
+  static char ha_grp_force_names[MAX_SSR_GROUPS][36];
+  static const char* const ha_grp_route_oids[MAX_SSR_GROUPS] = {"route_wh_g1", "route_wh_g2", "route_wh_g3"};
+  static const char* const ha_grp_force_oids[MAX_SSR_GROUPS] = {"force_wh_g1", "force_wh_g2", "force_wh_g3"};
   for (uint8_t g = 0; g < MAX_SSR_GROUPS; g++) {
     char id_buf[24];
     char name_buf[40];
@@ -756,10 +746,9 @@ void HA_discover(){
     tmp_boost.Set_entity_type("switch");
     tmp_boost.Set_retain_flag(true);
 
-    snprintf(id_buf, sizeof(id_buf), "route_wh_g%u", g + 1);
-    snprintf(name_buf, sizeof(name_buf), "Routage %s", gname);
-    device_grp_route_wh[g].Set_name(name_buf);
-    device_grp_route_wh[g].Set_object_id(id_buf);
+    snprintf(ha_grp_route_names[g], sizeof(ha_grp_route_names[g]), "Routage %s", gname);
+    device_grp_route_wh[g].Set_name(ha_grp_route_names[g]);
+    device_grp_route_wh[g].Set_object_id(ha_grp_route_oids[g]);
     device_grp_route_wh[g].Set_unit_of_meas("Wh");
     device_grp_route_wh[g].Set_stat_cla("total_increasing");
     device_grp_route_wh[g].Set_dev_cla("energy");
@@ -767,10 +756,9 @@ void HA_discover(){
     device_grp_route_wh[g].Set_entity_type("sensor");
     device_grp_route_wh[g].Set_retain_flag(true);
 
-    snprintf(id_buf, sizeof(id_buf), "force_wh_g%u", g + 1);
-    snprintf(name_buf, sizeof(name_buf), "Forcé %s", gname);
-    device_grp_force_wh[g].Set_name(name_buf);
-    device_grp_force_wh[g].Set_object_id(id_buf);
+    snprintf(ha_grp_force_names[g], sizeof(ha_grp_force_names[g]), "Forcé %s", gname);
+    device_grp_force_wh[g].Set_name(ha_grp_force_names[g]);
+    device_grp_force_wh[g].Set_object_id(ha_grp_force_oids[g]);
     device_grp_force_wh[g].Set_unit_of_meas("Wh");
     device_grp_force_wh[g].Set_stat_cla("total_increasing");
     device_grp_force_wh[g].Set_dev_cla("energy");
