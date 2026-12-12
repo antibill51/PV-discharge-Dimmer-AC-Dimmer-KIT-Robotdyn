@@ -365,7 +365,7 @@ void setup() {
   }
   snprintf(sysvar.reset_reason_str, sizeof(sysvar.reset_reason_str), "%s (%d)", rr_name, (int)reset_reason);
   Serial.printf("Reason for reset: %s\n", sysvar.reset_reason_str);
-  snprintf(temp_buffer, sizeof(temp_buffer), "Reason for reset: %s", sysvar.reset_reason_str);
+  snprintf(temp_buffer, sizeof(temp_buffer), "Reason for reset: %s\r\n", sysvar.reset_reason_str);
   logging.Set_log_init(temp_buffer);
 
   #else
@@ -383,7 +383,7 @@ void setup() {
   }
   snprintf(sysvar.reset_reason_str, sizeof(sysvar.reset_reason_str), "%s (%d)", rr_name, (int)reset_info->reason);
   Serial.printf("Reason for reset: %s | %s\n", sysvar.reset_reason_str, ESP.getResetInfo().c_str());
-  snprintf(temp_buffer, sizeof(temp_buffer), "Reset: %s | %s", sysvar.reset_reason_str, ESP.getResetInfo().c_str());
+  snprintf(temp_buffer, sizeof(temp_buffer), "Reset: %s | %s\r\n", sysvar.reset_reason_str, ESP.getResetInfo().c_str());
   logging.Set_log_init(temp_buffer);
 
   #endif
@@ -948,7 +948,7 @@ void loop() {
       }
       if (programme.finish_cible_learning(sysvar.celsius[sysvar.dallas_maitre])) {
         char buf[64];
-        snprintf(buf, sizeof(buf), "EMA cible: coeff=%.2f", programme.coeff_chauffe);
+        snprintf(buf, sizeof(buf), "EMA cible: coeff=%.2f\r\n", programme.coeff_chauffe);
         logging.Set_log_init(buf, true);
         need_save = true;
       }
@@ -1003,7 +1003,7 @@ void loop() {
       }
       if (programme.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], grp0_charge)) {
         char buf[96];
-        snprintf(buf, sizeof(buf), "Cible dimmer: debut=%s (dur=%dmin, T=%.1f->%dC, V=%dL)",
+        snprintf(buf, sizeof(buf), "Cible dimmer: debut=%s (dur=%dmin, T=%.1f->%dC, V=%dL)\r\n",
                  programme.heure_demarrage, programme.last_duree_min,
                  (float)sysvar.celsius[sysvar.dallas_maitre], programme.temperature, programme.volume_cumulus);
         logging.Set_log_init(buf, true);
@@ -1011,12 +1011,12 @@ void loop() {
       }
       if (!programme_relay1.run && programme_relay1.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge)) {
         char buf[80];
-        snprintf(buf, sizeof(buf), "Cible relay1: debut=%s (dur=%dmin)", programme_relay1.heure_demarrage, programme_relay1.last_duree_min);
+        snprintf(buf, sizeof(buf), "Cible relay1: debut=%s (dur=%dmin)\r\n", programme_relay1.heure_demarrage, programme_relay1.last_duree_min);
         logging.Set_log_init(buf, true);
       }
       if (!programme_relay2.run && programme_relay2.update_heure_cible(sysvar.celsius[sysvar.dallas_maitre], config.charge)) {
         char buf[80];
-        snprintf(buf, sizeof(buf), "Cible relay2: debut=%s (dur=%dmin)", programme_relay2.heure_demarrage, programme_relay2.last_duree_min);
+        snprintf(buf, sizeof(buf), "Cible relay2: debut=%s (dur=%dmin)\r\n", programme_relay2.heure_demarrage, programme_relay2.last_duree_min);
         logging.Set_log_init(buf, true);
       }
       for (uint8_t i = 0; i < MAX_SSR_GROUPS - 1; i++) {
@@ -1353,9 +1353,14 @@ void loop() {
   if (millis() - last_diag_ms >= 60000UL) {
     last_diag_ms = millis();
     uint32_t free_h = ESP.getFreeHeap();
-    if (free_h < 20000) {
+    #if defined(ESP32) || defined(ESP32ETH)
+    const uint32_t low_heap_threshold = 20000;
+    #else
+    const uint32_t low_heap_threshold = 8000;
+    #endif
+    if (free_h < low_heap_threshold) {
       char buf[64];
-      snprintf(buf, sizeof(buf), "WARN low heap: %u B", (unsigned)free_h);
+      snprintf(buf, sizeof(buf), "WARN low heap: %u B\r\n", (unsigned)free_h);
       logging.Set_log_init(buf, true);
     }
     if (!AP && mqtt_config.mqtt && config.HA && client.connected()) {
