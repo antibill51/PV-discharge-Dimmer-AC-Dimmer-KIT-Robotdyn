@@ -730,6 +730,10 @@ const App = {
               <label for="HA">${this.t('card.home_assistant')}</label>
             </div>
             <div class="form-check">
+              <input type="checkbox" id="HA_diag" onchange="App.sendServermode('HA_diag')">
+              <label for="HA_diag">Home Assistant Diagnostics</label>
+            </div>
+            <div class="form-check">
               <input type="checkbox" id="JEEDOM" onchange="App.sendServermode('JEEDOM')">
               <label for="JEEDOM">Jeedom</label>
             </div>
@@ -901,6 +905,10 @@ const App = {
                     <label>${this.t('form.puissance')}</label>
                     <input type="number" class="form-control" id="puissance_${t}" min="0" max="100" step="1">
                   </div>` : ''}
+                  <div class="form-group">
+                    <label>Coeff. apprentissage (°C/h)</label>
+                    <input type="text" class="form-control" id="coeff_chauffe_${t}" readonly>
+                  </div>
                 </div>
                 <button type="submit" class="btn btn-primary btn-sm" style="margin-top:.5rem">${this.t('btn.apply_target', { target: labels[t] })}</button>
               </form>
@@ -934,7 +942,7 @@ const App = {
       try {
         const res = await fetch('/getminuteur?' + t);
         const data = await res.json();
-        const fields = ['heure_demarrage', 'heure_arret', 'temperature', 'volume_cumulus', 'heure_cible'];
+        const fields = ['heure_demarrage', 'heure_arret', 'temperature', 'volume_cumulus', 'heure_cible', 'coeff_chauffe'];
         if (t === 'dimmer' || t.startsWith('group=')) fields.push('puissance');
         fields.forEach(f => {
           const el = document.getElementById(f + '_' + t);
@@ -1199,7 +1207,7 @@ const App = {
 
   async applyRestoreData(data, log) {
     const toBool = v => v === true || v === 'true' || v === 1 || v === '1' || v === 'on';
-    const mqttToggles = ['MQTT', 'HA', 'JEEDOM', 'DOMOTICZ'];
+    const mqttToggles = ['MQTT', 'HA', 'HA_diag', 'JEEDOM', 'DOMOTICZ'];
     const mqttRemap = { server: 'hostname', topic: 'Publish', user: 'mqttuser', password: 'mqttpassword' };
 
     let currentMqtt = {};
