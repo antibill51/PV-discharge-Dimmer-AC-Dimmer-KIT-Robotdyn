@@ -1311,10 +1311,14 @@ const App = {
       </div>
     `;
 
+    this.otaBuildEnv = '';
+    this.otaAssets = { firmware: null, fs: null };
     try {
       const res = await fetch('/state');
       const d = await res.json();
-      document.getElementById('ota-current').textContent = d.version || '--';
+      this.otaBuildEnv = d.build_env || '';
+      const verText = d.version ? (this.otaBuildEnv ? `${d.version} (${this.otaBuildEnv})` : d.version) : '--';
+      document.getElementById('ota-current').textContent = verText;
     } catch (e) {
       document.getElementById('ota-current').textContent = this.t('status.error');
     }
@@ -1348,13 +1352,21 @@ const App = {
     const remoteVersion = String(remote.tag_name || '').replace(/\D/g, '').trim();
     document.getElementById('ota-remote').textContent = remote.tag_name ? String(remote.tag_name).trim() : '--';
 
+    const assets = Array.isArray(remote.assets) ? remote.assets : [];
+    const env = this.otaBuildEnv;
+    this.otaAssets = {
+      firmware: env ? assets.find(a => a.name && a.name.endsWith(`_${env}_firmware.bin.gz`)) : null,
+      fs: env ? assets.find(a => a.name && (a.name.endsWith(`_${env}_littlefs.bin.gz`) || a.name.endsWith(`_${env}_spiffs.bin.gz`))) : null
+    };
+
     const currentRaw = document.getElementById('ota-current').textContent.trim();
     const currentText = currentRaw.replace(/\D/g, '');
 
     if (!remoteVersion) {
       resultEl.innerHTML = `<div class="alert alert-danger show">${this.t('ota.check_error')}</div>`;
     } else if (remoteVersion > currentText) {
-      resultEl.innerHTML = `<div class="alert alert-success show">${this.t('ota.update_available', { ver: this.esc(remoteVersion) })}</div>`;
+      const assetInfo = this.otaAssets.firmware ? ` (${this.esc(this.otaAssets.firmware.name)})` : '';
+      resultEl.innerHTML = `<div class="alert alert-success show">${this.t('ota.update_available', { ver: this.esc(remoteVersion) })}${assetInfo}</div>`;
       installBtn.style.display = '';
     } else {
       resultEl.innerHTML = `<div class="alert alert-success show">${this.t('ota.up_to_date')}</div>`;
@@ -1370,12 +1382,33 @@ const App = {
     const log = 'ota-log';
     installBtn.disabled = true;
     this.appendLog(log, this.t('ota.installing'), 'info');
+
+    const fw = this.otaAssets && this.otaAssets.firmware;
+    if (!fw || !fw.browser_download_url) {
+      this.appendLog(log, `Asset firmware introuvable pour "${this.otaBuildEnv || '?'}"`, 'danger');
+      installBtn.disabled = false;
+      return;
+    }
+
     try {
-      await fetch('/otaupdate');
+      this.appendLog(log, `Téléchargement de ${fw.name}...`, 'info');
+      const dl = await fetch(fw.browser_download_url);
+      if (!dl.ok) throw new Error('HTTP ' + dl.status);
+      const blob = await dl.blob();
+
+      this.appendLog(log, 'Initialisation ElegantOTA...', 'info');
+      await fetch('/ota/start?mode=fr');
+
+      const form = new FormData();
+      form.append('file', blob, fw.name);
+      this.appendLog(log, 'Envoi du firmware vers le routeur...', 'info');
+      const up = await fetch('/ota/upload', { method: 'POST', body: form });
+      if (!up.ok) throw new Error('Upload HTTP ' + up.status);
+
       this.appendLog(log, this.t('ota.install_started'), 'success');
-      this.otaFollowLog();
+      this.appendLog(log, this.t('ota.rebooting'), 'warn');
     } catch (e) {
-      this.appendLog(log, this.t('ota.install_error'), 'danger');
+      this.appendLog(log, `${this.t('ota.install_error')} (${e.message})`, 'danger');
       installBtn.disabled = false;
     }
   },
