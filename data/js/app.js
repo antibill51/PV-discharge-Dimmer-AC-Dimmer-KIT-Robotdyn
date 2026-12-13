@@ -1335,7 +1335,8 @@ const App = {
 
     let remote;
     try {
-      const res = await fetch('/otacheck');
+      const res = await fetch('https://api.github.com/repos/antibill51/PV-discharge-Dimmer-AC-Dimmer-KIT-Robotdyn/releases/latest');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
       remote = await res.json();
     } catch (e) {
       resultEl.innerHTML = `<div class="alert alert-danger show">${this.t('ota.check_error')}</div>`;
@@ -1344,8 +1345,8 @@ const App = {
       return;
     }
 
-    const remoteVersion = String(remote.version || '').trim();
-    document.getElementById('ota-remote').textContent = remoteVersion || '--';
+    const remoteVersion = String(remote.tag_name || '').replace(/\D/g, '').trim();
+    document.getElementById('ota-remote').textContent = remote.tag_name ? String(remote.tag_name).trim() : '--';
 
     const currentRaw = document.getElementById('ota-current').textContent.trim();
     const currentText = currentRaw.replace(/\D/g, '');
