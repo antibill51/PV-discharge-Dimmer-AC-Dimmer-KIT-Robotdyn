@@ -261,6 +261,7 @@ public: void HA_discovery(){
       return;
     }
     sysvar.wait_unlock_mqtt();
+    String topic = String(F("homeassistant/")) + entity_type + "/" + node_id + "/";
     String full_topic = (object_id && strlen(object_id) != 0) ? (topic + object_id + F("/config")) : (topic + F("config"));
     client.publish(full_topic.c_str(), "", true);
     client.loop();
