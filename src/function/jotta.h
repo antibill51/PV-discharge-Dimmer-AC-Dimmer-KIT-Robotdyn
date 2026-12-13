@@ -25,11 +25,15 @@ public: void set_power(int power){
 
 public:
   void calcul(int puissance) {
-    double decimalValue;
-    decimalValue = round(puissance * 100) / 10000;     // Arrondir à 2 décimales
-    int denominator = 100;     // Choisissez une valeur de dénominateur appropriée
+    puissance = constrain(puissance, 0, 100);
+    if (puissance == 0) {
+      memset(sequence_result, '-', 100);
+      sequence_result[100] = '\0';
+      return;
+    }
 
-    int numerator = decimalValue * denominator;
+    int denominator = 100;
+    int numerator = puissance;
     int gcdValue = gcd(numerator, denominator);
 
     numerator /= gcdValue;
