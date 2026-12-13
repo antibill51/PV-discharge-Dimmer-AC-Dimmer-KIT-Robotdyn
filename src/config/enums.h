@@ -157,6 +157,7 @@ public:
   int alternate_ssr = 0; // 0: off, 1: journalier, 2: hebdomadaire
   int dispo = 0;
   bool HA = true;
+  bool HA_diag = true;
   bool JEEDOM = true;
   bool DOMOTICZ = true;
   char PVROUTER[5] = "mqtt";
@@ -238,6 +239,7 @@ public:
     dimmer_on_off = doc["dimmer_on_off"].isNull() ? true : doc["dimmer_on_off"].as<bool>();
     dimmer_on_off_start = dimmer_on_off; // initialisation de dimmer_on_off_start avec la valeur de dimmer_on_off
     HA = doc["HA"] | true;
+    HA_diag = doc["HA_diag"] | true;
     JEEDOM = doc["JEEDOM"] | true;
     DOMOTICZ = doc["DOMOTICZ"] | true;
 
@@ -318,6 +320,7 @@ public:
     doc["dimmer_on_off"] = dimmer_on_off_start;
     doc["charge"] = charge;
     doc["HA"] = HA;
+    doc["HA_diag"] = HA_diag;
     doc["JEEDOM"] = JEEDOM;
     doc["DOMOTICZ"] = DOMOTICZ;
     doc["PVROUTER"] = PVROUTER;

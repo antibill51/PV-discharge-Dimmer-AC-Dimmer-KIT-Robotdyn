@@ -1377,7 +1377,7 @@ void loop() {
       snprintf(buf, sizeof(buf), "WARN low heap: %u B\r\n", (unsigned)free_h);
       logging.Set_log_init(buf, true);
     }
-    if (!AP && mqtt_config.mqtt && config.HA && client.connected()) {
+    if (!AP && mqtt_config.mqtt && config.HA && config.HA_diag && client.connected()) {
       device_dimmer_free_heap.sendInt((int)free_h);
       #if defined(ESP32) || defined(ESP32ETH)
       device_dimmer_min_free_heap.sendInt((int)ESP.getMinFreeHeap());

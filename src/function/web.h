@@ -867,6 +867,7 @@ void call_pages() {
     }
     if (has("MQTT"))     { mqtt_config.mqtt = (val("MQTT") == "1" || val("MQTT") == "true"); mqtt_config.savemqtt(); }
     if (has("HA"))       { config.HA = (val("HA") == "1" || val("HA") == "true"); config.saveConfiguration(); }
+    if (has("HA_diag"))  { config.HA_diag = (val("HA_diag") == "1" || val("HA_diag") == "true"); config.saveConfiguration(); pendingHaSyncFlags |= HA_SYNC_DISCOVER; }
     if (has("JEEDOM"))   { config.JEEDOM = (val("JEEDOM") == "1" || val("JEEDOM") == "true"); config.saveConfiguration(); }
     if (has("DOMOTICZ")) { config.DOMOTICZ = (val("DOMOTICZ") == "1" || val("DOMOTICZ") == "true"); config.saveConfiguration(); }
     if (has("hostname") || has("port") || has("mqttuser") || has("mqttpassword") || has("MQTT") || (has("servermode") && val("servermode") == "MQTT")) {
@@ -1139,6 +1140,7 @@ void fillMqttJson(JsonDocument& doc) {
   doc["password"] = mqtt_config.password;
   doc["MQTT"] = mqtt_config.mqtt;
   doc["HA"] = config.HA;
+  doc["HA_diag"] = config.HA_diag;
   doc["JEEDOM"] = config.JEEDOM;
   doc["DOMOTICZ"] = config.DOMOTICZ;
   doc["IDX"] = config.IDX;
@@ -1179,6 +1181,7 @@ String readmqttsave(){
 String getServermode(String Servermode) {
   if ( Servermode == "MQTT" ) {   mqtt_config.mqtt = !mqtt_config.mqtt; }
   if ( Servermode == "HA" ) {   config.HA = !config.HA; }
+  if ( Servermode == "HA_diag" ) { config.HA_diag = !config.HA_diag; pendingHaSyncFlags |= HA_SYNC_DISCOVER; }
   if ( Servermode == "JEEDOM" ) {   config.JEEDOM = !config.JEEDOM; }
   if ( Servermode == "DOMOTICZ" ) {   config.DOMOTICZ = !config.DOMOTICZ; }
   if ( Servermode == "ONOFF" ) {   config.dimmer_on_off = !config.dimmer_on_off; }

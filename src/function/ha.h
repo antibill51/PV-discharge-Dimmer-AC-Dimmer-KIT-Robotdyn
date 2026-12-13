@@ -255,6 +255,18 @@ public: void HA_discovery(){
 
   }
 
+  /// @brief Supprime l'entité de Home Assistant en publiant un payload vide sur le topic discovery
+  void HA_undiscover() {
+    if (!config.HA || !client.connected()) {
+      return;
+    }
+    sysvar.wait_unlock_mqtt();
+    String full_topic = (object_id && strlen(object_id) != 0) ? (topic + object_id + F("/config")) : (topic + F("config"));
+    client.publish(full_topic.c_str(), "", true);
+    client.loop();
+    delay(10);
+  }
+
   /// @brief  senders 
   /// @param value 
   void send(const char* value) {
@@ -822,24 +834,32 @@ void HA_discover(){
     device_dimmer_start_ssr.HA_discovery();
     device_dimmer_start_ssr.sendInt(config.get_start_ssr());
 
-    device_dimmer_reset_reason.HA_discovery();
-    device_dimmer_reset_reason.send(sysvar.reset_reason_str);
+    if (config.HA_diag) {
+      device_dimmer_reset_reason.HA_discovery();
+      device_dimmer_reset_reason.send(sysvar.reset_reason_str);
 
-    device_dimmer_free_heap.HA_discovery();
-    device_dimmer_free_heap.sendInt((int)ESP.getFreeHeap());
+      device_dimmer_free_heap.HA_discovery();
+      device_dimmer_free_heap.sendInt((int)ESP.getFreeHeap());
 
-    device_dimmer_min_free_heap.HA_discovery();
-    #if defined(ESP32) || defined(ESP32ETH)
-    device_dimmer_min_free_heap.sendInt((int)ESP.getMinFreeHeap());
-    #else
-    device_dimmer_min_free_heap.sendInt((int)ESP.getMaxFreeBlockSize());
-    #endif
+      device_dimmer_min_free_heap.HA_discovery();
+      #if defined(ESP32) || defined(ESP32ETH)
+      device_dimmer_min_free_heap.sendInt((int)ESP.getMinFreeHeap());
+      #else
+      device_dimmer_min_free_heap.sendInt((int)ESP.getMaxFreeBlockSize());
+      #endif
 
-    device_dimmer_uptime.HA_discovery();
-    device_dimmer_uptime.sendInt((int)(millis() / 1000));
+      device_dimmer_uptime.HA_discovery();
+      device_dimmer_uptime.sendInt((int)(millis() / 1000));
 
-    device_dimmer_rssi.HA_discovery();
-    device_dimmer_rssi.sendInt(WiFi.RSSI());
+      device_dimmer_rssi.HA_discovery();
+      device_dimmer_rssi.sendInt(WiFi.RSSI());
+    } else {
+      device_dimmer_reset_reason.HA_undiscover();
+      device_dimmer_free_heap.HA_undiscover();
+      device_dimmer_min_free_heap.HA_undiscover();
+      device_dimmer_uptime.HA_undiscover();
+      device_dimmer_rssi.HA_undiscover();
+    }
 
     device_dimmer_save.HA_discovery();
 
