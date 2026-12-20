@@ -732,6 +732,9 @@ void call_pages() {
     if (has("boost_temp")) {
       config.boost_temp = val("boost_temp").toInt();
     }
+    if (has("boost_duration")) {
+      config.boost_duration = val("boost_duration").toInt();
+    }
     if (has("mintemp")) {
       config.mintemp = val("mintemp").toInt();
     }
@@ -1038,6 +1041,7 @@ String textnofiles() {
 void fillConfigJson(JsonDocument& doc) {
   doc["maxtemp"] = config.maxtemp;
   doc["boost_temp"] = config.boost_temp;
+  doc["boost_duration"] = config.boost_duration;
   doc["mintemp"] = config.mintemp;  
   
   doc["startingpow"] = config.startingpow;

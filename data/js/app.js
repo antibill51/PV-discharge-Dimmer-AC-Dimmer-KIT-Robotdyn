@@ -381,6 +381,14 @@ const App = {
                 <input type="number" class="form-control" id="mintemp" min="0" max="100" step="1">
               </div>
               <div class="form-group">
+                <label>Température boost (°C, 0 = temp max)</label>
+                <input type="number" class="form-control" id="boost_temp" min="0" max="100" step="1">
+              </div>
+              <div class="form-group">
+                <label>Durée boost (min, 0 = sans limite)</label>
+                <input type="number" class="form-control" id="boost_duration" min="0" max="1440" step="1">
+              </div>
+              <div class="form-group">
                 <label>${this.t('form.trigger')}</label>
                 <input type="number" class="form-control" id="trigger" min="0" max="100" step="1">
               </div>
@@ -543,7 +551,7 @@ const App = {
   async applyConfig() {
     const form = document.getElementById('configForm');
     if (form && !form.checkValidity()) { form.reportValidity(); return; }
-    const fields = ['maxtemp', 'mintemp', 'startingpow', 'minpow', 'maxpow', 'child',
+    const fields = ['maxtemp', 'mintemp', 'boost_temp', 'boost_duration', 'startingpow', 'minpow', 'maxpow', 'child',
       'SubscribePV', 'SubscribeTEMP', 'charge1', 'charge2', 'charge3', 'alternate_ssr',
       'DALLAS', 'dimmername', 'trigger', 'dimmer_on_off_start'];
     const params = new URLSearchParams();

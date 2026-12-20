@@ -1440,8 +1440,9 @@ bool boost(){
     
     // programmation de l'heure de démarrage
     strftime(programme_marche_forcee.heure_demarrage, 6, "%H:%M", localtime(&now));
-    // durée : boost_duration (min) si > 0, sinon TIME_BOOST (s) ; 0 = pas de limite de durée
-    int boost_sec = (programme_marche_forcee.duree > 0) ? (programme_marche_forcee.duree * 60) : TIME_BOOST;
+    // durée : boost_duration runtime (min) si > 0, sinon config.boost_duration (min) si > 0, sinon TIME_BOOST (s) ; 0 = pas de limite
+    int duree_min = (programme_marche_forcee.duree > 0) ? programme_marche_forcee.duree : config.boost_duration;
+    int boost_sec = (duree_min > 0) ? (duree_min * 60) : TIME_BOOST;
     if (boost_sec > 0) {
       time_t stop_t = now + boost_sec;
       strftime(programme_marche_forcee.heure_arret, 6, "%H:%M", localtime(&stop_t));
