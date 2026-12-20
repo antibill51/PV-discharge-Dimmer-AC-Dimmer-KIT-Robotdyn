@@ -393,7 +393,9 @@ void call_pages() {
     // construire le JSON de réponse avec les champs attendus par le frontend
     JsonDocument doc;
     doc["boost"] = programme_marche_forcee.run ? 1 : 0;
-    doc["boost_max_temp"] = config.maxtemp;
+    doc["boost_max_temp"] = programme_marche_forcee.run
+      ? programme_marche_forcee.temperature
+      : ((config.boost_temp > 0) ? config.boost_temp : config.maxtemp);
   if (config.num_groups > 0) {
     JsonArray gb = doc["groups_boost"].to<JsonArray>();
     for (uint8_t g = 0; g < config.num_groups && g < MAX_SSR_GROUPS; g++) {
@@ -727,6 +729,9 @@ void call_pages() {
       config.maxtemp = val("maxtemp").toInt();
       if (!AP && mqtt_config.mqtt) { pendingHaSyncFlags |= HA_SYNC_MAXTEMP; }
     }
+    if (has("boost_temp")) {
+      config.boost_temp = val("boost_temp").toInt();
+    }
     if (has("mintemp")) {
       config.mintemp = val("mintemp").toInt();
     }
@@ -963,7 +968,9 @@ void fillStateJson(JsonDocument& doc) {
   } else {
     doc["boost"] = 0;
   }
-  doc["boost_max_temp"] = config.maxtemp;
+  doc["boost_max_temp"] = programme_marche_forcee.run
+    ? programme_marche_forcee.temperature
+    : ((config.boost_temp > 0) ? config.boost_temp : config.maxtemp);
   if (config.num_groups > 0) {
     JsonArray gb = doc["groups_boost"].to<JsonArray>();
     for (uint8_t g = 0; g < config.num_groups && g < MAX_SSR_GROUPS; g++) {
@@ -1030,6 +1037,7 @@ String textnofiles() {
 
 void fillConfigJson(JsonDocument& doc) {
   doc["maxtemp"] = config.maxtemp;
+  doc["boost_temp"] = config.boost_temp;
   doc["mintemp"] = config.mintemp;  
   
   doc["startingpow"] = config.startingpow;

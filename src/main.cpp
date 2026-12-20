@@ -1445,7 +1445,7 @@ bool boost(){
     // programmaton de l'heure d'arrêt
     strftime(programme_marche_forcee.heure_arret, 6, "%H:%M", localtime(&now));
     // ajout de la température de consigne
-    programme_marche_forcee.temperature = config.maxtemp;
+    programme_marche_forcee.temperature = (config.boost_temp > 0) ? config.boost_temp : config.maxtemp;
     programme_marche_forcee.puissance = programme.puissance;
     return true;
 }

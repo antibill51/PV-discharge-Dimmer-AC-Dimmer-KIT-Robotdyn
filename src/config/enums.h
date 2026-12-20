@@ -136,6 +136,7 @@ public:
   int IDXAlarme = 202;
   int IDX = 201;
   int maxtemp = 60;
+  int boost_temp = 0; // 0 = fallback to maxtemp
   int maxpow = 50;
   char child[64] = "";
   char mode[10] = "off";
@@ -207,6 +208,7 @@ public:
 
     IDXTemp = doc["IDXTemp"] | 200;
     maxtemp = doc["maxtemp"] | 60;
+    boost_temp = doc["boost_temp"] | 0;
     IDXAlarme = doc["IDXAlarme"] | 202;
     IDX = doc["IDX"] | 201;
     startingpow = doc["startingpow"] | 0;
@@ -308,6 +310,7 @@ public:
     doc["Publish"] = Publish;
     doc["IDXTemp"] = IDXTemp;
     doc["maxtemp"] = maxtemp;
+    doc["boost_temp"] = boost_temp;
     doc["IDXAlarme"] = IDXAlarme;
     doc["IDX"] = IDX;
     doc["startingpow"] = startingpow;

@@ -210,6 +210,13 @@ void callback(char* topic, byte* payload, unsigned int length) {
     }
     
     handleNumberParameter(doc2, "boost_temp", programme_marche_forcee.temperature, "MQTT boost_temp at ", device_boost_temp);
+    if (doc2["boost_temp"].is<int>()) {
+      int bt = doc2["boost_temp"];
+      if (bt >= 0) {
+        config.boost_temp = bt;
+        config.saveConfiguration();
+      }
+    }
     handleNumberParameter(doc2, "boost_duration", programme_marche_forcee.duree, "MQTT boost_duration at ", device_boost_duration);
 
 
