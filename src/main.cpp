@@ -1433,17 +1433,21 @@ bool boost(){
       */
         // sur bug avec mqtt, on fait differement : on change l'heure de fin pour mettre à maintenant
       strftime(programme_marche_forcee.heure_arret, 6, "%H:%M", localtime(&now));
-      now += TIME_BOOST;
+      now += (TIME_BOOST > 0) ? TIME_BOOST : 3600;
       strftime(programme_marche_forcee.heure_demarrage, 6, "%H:%M", localtime(&now));
       return false;
     }
     
-    // programation de l'heure de démarrage
+    // programmation de l'heure de démarrage
     strftime(programme_marche_forcee.heure_demarrage, 6, "%H:%M", localtime(&now));
-    // ajout de 2h
-    now += TIME_BOOST;
-    // programmaton de l'heure d'arrêt
-    strftime(programme_marche_forcee.heure_arret, 6, "%H:%M", localtime(&now));
+    // durée : boost_duration (min) si > 0, sinon TIME_BOOST (s) ; 0 = pas de limite de durée
+    int boost_sec = (programme_marche_forcee.duree > 0) ? (programme_marche_forcee.duree * 60) : TIME_BOOST;
+    if (boost_sec > 0) {
+      time_t stop_t = now + boost_sec;
+      strftime(programme_marche_forcee.heure_arret, 6, "%H:%M", localtime(&stop_t));
+    } else {
+      programme_marche_forcee.heure_arret[0] = '\0';
+    }
     // ajout de la température de consigne
     programme_marche_forcee.temperature = (config.boost_temp > 0) ? config.boost_temp : config.maxtemp;
     programme_marche_forcee.puissance = programme.puissance;

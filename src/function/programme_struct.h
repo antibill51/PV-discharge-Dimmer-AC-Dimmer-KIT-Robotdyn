@@ -316,8 +316,8 @@ public: bool loadProgramme() {
     int heures;
     int minutes;
 
-    /// sécurité temp
-    if ( sysvar.celsius[sysvar.dallas_maitre]>= temperature ) {
+    /// sécurité temp (uniquement si temperature > 0)
+    if (temperature > 0 && sysvar.celsius[sysvar.dallas_maitre] >= temperature) {
       run=false;
       security = true;
       // protection flicking
@@ -329,12 +329,15 @@ public: bool loadProgramme() {
       return true;
     }
 
-    sscanf(heure_arret, "%d:%d", &heures, &minutes);
+    /// arrêt à l'heure de fin (uniquement si heure_arret est définie)
+    if (heure_arret[0] != '\0') {
+      sscanf(heure_arret, "%d:%d", &heures, &minutes);
 
-    if(getLocalTime(&timeinfo)) {
-      if (heures == timeinfo.tm_hour && minutes == timeinfo.tm_min) {
-        run=false;
-        return true;
+      if(getLocalTime(&timeinfo)) {
+        if (heures == timeinfo.tm_hour && minutes == timeinfo.tm_min) {
+          run=false;
+          return true;
+        }
       }
     }
     return false;
