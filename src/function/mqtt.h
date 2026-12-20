@@ -75,7 +75,7 @@ void onMqttConnect(bool sessionPresent);
 void onMqttSubscribe(uint16_t packetId, uint8_t qos);
 void recreate_topic();
 void handleRelay(const JsonDocument& doc, const char* relayKey, int relayPin, const char* relayName, HA& device,bool invert);
-void handleNumberParameter(const JsonDocument& doc, const char* key, int& configParam, const char* logMessage, HA& device);
+void handleNumberParameter(const JsonDocument& doc, const char* key, int& configParam, const char* logMessage, HA& device, const char* unit = "%");
 
 /// @brief Enregistrement du dimmer sur MQTT pour récuperer les informations remonté par MQTT
 /// @param topic
@@ -191,25 +191,25 @@ void callback(char* topic, byte* payload, unsigned int length) {
 
   // pour les number
   if (strstr( topic, command_number.c_str() ) != nullptr) {
-    handleNumberParameter(doc2, "starting_power", config.startingpow, "MQTT starting_pow at ", device_dimmer_starting_pow);
-    handleNumberParameter(doc2, "minpow", config.minpow, "MQTT minpow at ", device_dimmer_minpow);
-    handleNumberParameter(doc2, "maxpow", config.maxpow, "MQTT maxpow at ", device_dimmer_maxpow);
-    handleNumberParameter(doc2, "maxtemp", config.maxtemp, "MQTT maxtemp at ", device_dimmer_maxtemp);
-    handleNumberParameter(doc2, "charge", config.charge, "MQTT charge at ", device_dimmer_power);
-    handleNumberParameter(doc2, "timer_temp_dimmer", programme.temperature, "MQTT timer_temp_dimmer at ", device_timer_temp_dimmer);
-    handleNumberParameter(doc2, "timer_temp_relay1", programme_relay1.temperature, "MQTT timer_temp_relay1 at ", device_timer_temp_relay1);
-    handleNumberParameter(doc2, "timer_temp_relay2", programme_relay2.temperature, "MQTT timer_temp_relay2 at ", device_timer_temp_relay2);
+    handleNumberParameter(doc2, "starting_power", config.startingpow, "MQTT starting_pow at ", device_dimmer_starting_pow, "W");
+    handleNumberParameter(doc2, "minpow", config.minpow, "MQTT minpow at ", device_dimmer_minpow, "%");
+    handleNumberParameter(doc2, "maxpow", config.maxpow, "MQTT maxpow at ", device_dimmer_maxpow, "%");
+    handleNumberParameter(doc2, "maxtemp", config.maxtemp, "MQTT maxtemp at ", device_dimmer_maxtemp, "°C");
+    handleNumberParameter(doc2, "charge", config.charge, "MQTT charge at ", device_dimmer_power, "W");
+    handleNumberParameter(doc2, "timer_temp_dimmer", programme.temperature, "MQTT timer_temp_dimmer at ", device_timer_temp_dimmer, "°C");
+    handleNumberParameter(doc2, "timer_temp_relay1", programme_relay1.temperature, "MQTT timer_temp_relay1 at ", device_timer_temp_relay1, "°C");
+    handleNumberParameter(doc2, "timer_temp_relay2", programme_relay2.temperature, "MQTT timer_temp_relay2 at ", device_timer_temp_relay2, "°C");
     
-    handleNumberParameter(doc2, "charge1", config.charge1, "MQTT charge1 at ", device_dimmer_charge1);
-    handleNumberParameter(doc2, "charge2", config.charge2, "MQTT charge2 at ", device_dimmer_charge2);
-    handleNumberParameter(doc2, "charge3", config.charge3, "MQTT charge3 at ", device_dimmer_charge3);
+    handleNumberParameter(doc2, "charge1", config.charge1, "MQTT charge1 at ", device_dimmer_charge1, "W");
+    handleNumberParameter(doc2, "charge2", config.charge2, "MQTT charge2 at ", device_dimmer_charge2, "W");
+    handleNumberParameter(doc2, "charge3", config.charge3, "MQTT charge3 at ", device_dimmer_charge3, "W");
     
     if (doc2["charge1"].is<int>() || doc2["charge2"].is<int>() || doc2["charge3"].is<int>()) {
         config.charge = config.charge1 + config.charge2 + config.charge3;
         config.saveConfiguration();
     }
     
-    handleNumberParameter(doc2, "boost_temp", programme_marche_forcee.temperature, "MQTT boost_temp at ", device_boost_temp);
+    handleNumberParameter(doc2, "boost_temp", programme_marche_forcee.temperature, "MQTT boost_temp at ", device_boost_temp, "°C");
     if (doc2["boost_temp"].is<int>()) {
       int bt = doc2["boost_temp"];
       if (bt >= 0) {
@@ -217,7 +217,7 @@ void callback(char* topic, byte* payload, unsigned int length) {
         config.saveConfiguration();
       }
     }
-    handleNumberParameter(doc2, "boost_duration", programme_marche_forcee.duree, "MQTT boost_duration at ", device_boost_duration);
+    handleNumberParameter(doc2, "boost_duration", programme_marche_forcee.duree, "MQTT boost_duration at ", device_boost_duration, "min");
 
 
     if (doc2["powdimmer"].is<int>()) {
@@ -601,7 +601,7 @@ void handleRelay(const JsonDocument& doc, const char* relayKey, int relayPin, co
 }
 
 /// @brief  Gestion des paramètres numériques ( factorisation )
-void handleNumberParameter(const JsonDocument& doc, const char* key, int& configParam, const char* logMessage, HA& device) {
+void handleNumberParameter(const JsonDocument& doc, const char* key, int& configParam, const char* logMessage, HA& device, const char* unit) {
     if (doc[key].is<int>()) {
         int value = doc[key];
         if (configParam != value) {
@@ -610,7 +610,8 @@ void handleNumberParameter(const JsonDocument& doc, const char* key, int& config
             char buf_int[12];    // Pour les entiers
             itoa(value, buf_int, 10);
             logging.Set_log_init(buf_int);
-            logging.Set_log_init("%\r\n");
+            logging.Set_log_init(unit);
+            logging.Set_log_init("\r\n");
             device.sendInt(value);
             sysvar.change = 1;
         }
