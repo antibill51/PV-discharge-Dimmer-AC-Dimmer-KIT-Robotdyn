@@ -381,12 +381,12 @@ const App = {
                 <input type="number" class="form-control" id="mintemp" min="0" max="100" step="1">
               </div>
               <div class="form-group">
-                <label>Température boost (°C, 0 = temp max)</label>
-                <input type="number" class="form-control" id="boost_temp" min="0" max="100" step="1">
+                <label title="0 = temp max">Boost Temp (°C)</label>
+                <input type="number" class="form-control" id="boost_temp" min="0" max="100" step="1" title="0 = temp max">
               </div>
               <div class="form-group">
-                <label>Durée boost (min, 0 = sans limite)</label>
-                <input type="number" class="form-control" id="boost_duration" min="0" max="1440" step="1">
+                <label title="0 = sans limite">Boost Durée (min)</label>
+                <input type="number" class="form-control" id="boost_duration" min="0" max="1440" step="1" title="0 = sans limite">
               </div>
               <div class="form-group">
                 <label>${this.t('form.trigger')}</label>
